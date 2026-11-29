@@ -3,9 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Crossings prototype</title>
+<title>Crossings · a daily word game</title>
+<meta name="description" content="One theme a day. Five words, three minutes: build a little crossword board and share its shape.">
+<meta property="og:title" content="Crossings · a daily word game">
+<meta property="og:description" content="One theme a day. Five words, three minutes: build a little crossword board and share its shape.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://abbeyalbright.github.io/Crossings/">
+<meta property="og:image" content="https://abbeyalbright.github.io/Crossings/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1B2430">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crossings">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Nunito:wght@900&display=swap">
 <style>
   :root {
     --bg:#EEF2F0; --surface:#FFFFFF; --ink:#1B2430; --muted:#4A5663; --hero:#1B2430; --heroMuted:#C9D3DC;
@@ -106,6 +122,46 @@
   .note { font-size:12px; color:var(--muted); text-align:center; line-height:1.4; }
   .hidden { display:none !important; }
   section.app { min-height: calc(100vh - 44px); }
+  @media (max-width:420px) { .pill { display:none; } }
+  .links { display:flex; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
+  .links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
+  .streakline { text-align:center; font-size:14px; font-weight:600; color:var(--muted); }
+  /* modal */
+  .modal { position:fixed; inset:0; background:rgba(11,15,20,0.55); display:flex; align-items:flex-end; justify-content:center; z-index:20; animation:fade 160ms ease-out; }
+  .sheet { background:var(--bg); color:var(--ink); width:100%; max-width:460px; max-height:88vh; overflow:auto; border-radius:24px 24px 0 0; padding:18px 16px 28px; display:flex; flex-direction:column; gap:16px; animation:rise 220ms cubic-bezier(.2,.9,.3,1.1); }
+  @media (min-width:600px) { .modal { align-items:center; } .sheet { border-radius:24px; } }
+  #modalBody { display:flex; flex-direction:column; gap:14px; }
+  .statgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .stat { background:var(--surface); border-radius:14px; padding:12px 6px; text-align:center; }
+  .stat b { display:block; font-family:'Space Grotesk', sans-serif; font-size:28px; line-height:1.1; }
+  .stat span { font-size:11px; color:var(--muted); font-weight:600; }
+  .hist { display:flex; align-items:flex-end; gap:4px; height:90px; padding:8px 0 0; }
+  .hist div { flex:1; background:var(--accent); border-radius:4px 4px 0 0; min-height:3px; }
+  .hist div.miss { background:var(--track); }
+  .toggle { display:flex; align-items:center; justify-content:space-between; background:var(--surface); border-radius:14px; padding:6px 6px 6px 14px; font-size:15px; font-weight:600; }
+  .toggle button { min-width:64px; }
+  .madeby { background:var(--surface); border-radius:16px; padding:18px; display:flex; align-items:center; gap:14px; }
+  .madeby svg { width:64px; height:48px; flex:none; filter:drop-shadow(0 2px 0 rgba(0,0,0,.12)); }
+  .wordmark { font-family:Nunito, 'Space Grotesk', sans-serif; font-weight:900; font-size:28px; letter-spacing:-0.5px; line-height:1; }
+  /* splash */
+  .splash { position:fixed; inset:0; background:#1B2430; color:#F4F0EA; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; z-index:30; transition:opacity 400ms ease; }
+  .splash.out { opacity:0; pointer-events:none; }
+  .plw { font-family:Nunito, sans-serif; font-weight:900; font-size:46px; letter-spacing:-1px; animation:rise 600ms cubic-bezier(.2,.9,.3,1.2); }
+  .idot { position:relative; display:inline-block; }
+  .puff { position:absolute; width:22px; height:17px; left:50%; top:-2px; transform:translateX(-50%); animation:bob 1.2s ease-in-out infinite alternate; }
+  .presents { font-size:12px; letter-spacing:4px; font-weight:600; color:#C9D3DC; animation:fade 900ms ease-out; }
+  /* game feel */
+  @keyframes fade { from { opacity:0; } }
+  @keyframes rise { from { transform:translateY(24px); opacity:0; } }
+  @keyframes bob { to { transform:translate(-50%, -3px); } }
+  @keyframes pop { 0% { transform:scale(1); } 40% { transform:scale(1.18); } 100% { transform:scale(1); } }
+  @keyframes typein { from { transform:scale(0.6); } }
+  @keyframes shake { 20%, 60% { transform:translateX(-6px); } 40%, 80% { transform:translateX(6px); } }
+  .cell.pop { animation:pop 320ms ease-out both; }
+  .cell.typed { animation:typein 120ms ease-out; }
+  .shake { animation:shake 320ms ease-in-out; }
+  .score .big.bump { animation:pop 400ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
   .rules { font-size:13px; color:var(--muted); line-height:1.5; margin:0; padding-left:18px; }
 </style>
 </head>
@@ -118,6 +174,12 @@
       <div class="brand">Crossings</div>
       <div class="row" style="gap:8px">
         <div class="pill"><span id="bestLabel">Best: –</span></div>
+        <button class="iconbtn" id="statsBtn" aria-label="Your stats">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+        </button>
+        <button class="iconbtn" id="helpBtn" aria-label="How to play">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"></path></svg>
+        </button>
         <button class="iconbtn modeBtn" aria-label="Switch light or dark mode">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
         </button>
@@ -137,13 +199,15 @@
       <div class="eyebrow" style="margin-bottom:8px">Practice (doesn't count)</div>
       <div class="themepick" id="practicePick" role="group" aria-label="Practice a theme"></div>
     </div>
-    <div class="steps">
+    <div class="streakline hidden" id="streakLine"></div>
+    <template id="helpTpl"><div class="steps">
       <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Slide the whole board with the arrows.</span></div></div>
       <div class="step"><div class="n">2</div><div><b>Five words, any length</b><span>A word locks in when you tap another square (or press Enter). Strong theme words score double, related words 1.5×, any other real word 1×. Each crossing adds +5, rare theme words add +15.</span></div></div>
       <div class="step"><div class="n">3</div><div><b>Beat the clock</b><span>3 minutes. Place all five words early and leftover time becomes bonus points.</span></div></div>
-    </div>
+    </div></template>
     <div style="flex-grow:1"></div>
     <button class="primary" id="startBtn">Start the clock</button>
+    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
   </section>
 
   <!-- PLAY -->
@@ -197,13 +261,33 @@
     <div class="card" style="align-items:stretch">
       <div class="brand" style="font-size:16px">Share your board</div>
       <img class="shareimg" id="shareImg" alt="Your board's shape and score">
-      <div class="note" id="shareNote">Press and hold (or right-click) the image to save or share it.</div>
+      <button class="primary" id="shareBtn">Share</button>
       <button class="secondary" id="copyBtn">Copy results text</button>
+      <div class="note" id="shareNote">No spoilers: the image only shows your board's shape.</div>
     </div>
     <button class="primary" id="againBtn">Play again</button>
     <p class="note">Prototype: rarity comes from a hand-picked list, not real player data yet.</p>
   </section>
 </div>
+
+<!-- MODAL (help / about / stats) -->
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="sheet">
+    <div class="row"><div class="brand" id="modalTitle"></div>
+      <button class="iconbtn" id="modalClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- SPLASH: no big puff here, so the puff dots the "i" -->
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="plw">pocket l<span class="idot">ı<svg class="puff" viewBox="0 0 40 30"><use href="#puffShape"></use></svg></span>nt</div>
+  <div class="presents">PRESENTS</div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><g id="puffShape" fill="#F4F0EA"><circle cx="12" cy="17" r="8"></circle><circle cx="20" cy="11" r="9"></circle><circle cx="29" cy="16" r="8"></circle><rect x="10" y="15" width="22" height="10" rx="5"></rect></g></defs>
+</svg>
 
 <script>
 const WORDS = new Set("__WORDS__".split(" "));
@@ -263,6 +347,7 @@ function refreshHome() {
     $('practiceGo').onclick = () => { const k = $('practiceSel').value; themeKey = k; TH = themeSets(k); isDaily = false; start(); };
   }
   updateCountdown();
+  refreshStreak();
 }
 function updateCountdown() {
   const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -338,9 +423,10 @@ function typeLetter(L) {
   if (r !== 'ok') {
     typed.pop(); recompute();
     toast(r === 'edge' ? 'No room left in that direction' : 'That square is already ' + r + ' — type ' + r + ' to go through it');
-    render(); return;
+    render(); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); return;
   }
-  toast(''); render(); armAuto();
+  toast(''); render(); armAuto(); sfx('key'); buzz(8);
+  const last = pending[pending.length - 1]; if (last) $('board').children[last.i].classList.add('typed');
 }
 function backspace() { if (typed.length) { typed.pop(); recompute(); render(); } }
 function setDir(d) { cancelAuto(); dir = d; typed = []; pending = []; render(); }
@@ -373,7 +459,7 @@ function submit(auto) {
   if (over) return false;
   cancelAuto();
   const v = validate();
-  if (v.err) { if (!auto) toast(v.err); return false; }
+  if (v.err) { if (!auto) { toast(v.err); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); } return false; }
   const { cw, w } = v;
   const s = scoreWord(w, cw.cells);
   pending.forEach(p => { grid[p.i] = p.l; owner[p.i] = words.length; });
@@ -381,6 +467,8 @@ function submit(auto) {
   pending = []; typed = []; sel = null;
   toast('+' + s.total + ' for ' + w.toUpperCase() + (s.rare ? ' · rare word!' : ''), true);
   render();
+  cw.cells.forEach((c, k) => { const el = $('board').children[c]; el.style.animationDelay = (k * 45) + 'ms'; el.classList.add('pop'); setTimeout(() => { el.style.animationDelay = ''; }, 400 + k * 45); });
+  sfx(s.rare ? 'rare' : 'ok'); buzz(s.rare ? [30, 50, 30] : 25);
   if (words.length >= MAX_WORDS) end();
   return true;
 }
@@ -450,7 +538,7 @@ function buildKeyboard() {
 }
 
 document.addEventListener('keydown', e => {
-  if ($('play').classList.contains('hidden') || over) return;
+  if ($('play').classList.contains('hidden') || over || modalOpen()) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^[a-zA-Z]$/.test(e.key)) { typeLetter(e.key.toUpperCase()); e.preventDefault(); }
   else if (e.key === 'Backspace') { backspace(); e.preventDefault(); }
@@ -502,13 +590,14 @@ function end() {
   const res = { total, wordPts, crossPts, rarePts, timeBonus, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
   res.sub = isBest && total > 0 ? 'New personal best!' : (best ? 'Your best: ' + best : (words.length ? 'Nice board!' : 'No words placed this time'));
   if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: words.length, theme: themeKey, res, grid, owner, list: words }));
-  showResults(res);
+  showResults(res, true);
+  sfx('end'); buzz(40);
 }
-function showResults(res) {
+function showResults(res, fresh) {
   const { total, wordPts, crossPts, rarePts, timeBonus } = res;
   window.__result = res;
   $('rTheme').textContent = (res.daily ? '#' + res.day + ' · ' : 'Practice · ') + TH.name;
-  $('rScore').textContent = total;
+  if (fresh && total > 0) { $('rScore').textContent = '0'; countUp($('rScore'), total); } else $('rScore').textContent = total;
   $('rSub').textContent = res.sub;
   $('againBtn').textContent = res.daily ? 'Back home' : 'Play again';
   $('rWords').innerHTML = '<div class="row"><div class="brand" style="font-size:16px">Your words</div><div class="eyebrow">' + words.length + '/5</div></div>' +
@@ -545,14 +634,38 @@ function drawShare() {
     else { x.strokeStyle = '#C9D3DC'; x.lineWidth = 2; roundRect(x, legendX + 1, yy - 15, 16, 16, 4); x.stroke(); }
     x.fillStyle = '#C9D3DC'; x.fillText(t, legendX + 28, yy);
   });
+  x.fillStyle = '#7F8C9A'; x.font = '600 16px Inter, sans-serif'; x.textAlign = 'right'; x.fillText('pocket lint games', S - 44, S - 26); x.textAlign = 'left';
+  shareCanvas = cv;
   $('shareImg').src = cv.toDataURL('image/png');
 }
+let shareCanvas = null;
+const GAME_URL = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://abbeyalbright.github.io/Crossings/';
+function resultText() {
+  const bb = bbox(); let rows = [];
+  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = r * N + c; s += grid[i] ? (words[owner[i]] && words[owner[i]].rare ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
+  const R = window.__result;
+  return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (stats().streak > 1 && R.daily ? ' · 🔥' + stats().streak : '') + '\n\n' + rows.join('\n');
+}
+// Native share sheet with the image when the device supports it; otherwise download the PNG.
+$('shareBtn').onclick = async () => {
+  if (!shareCanvas) return;
+  const blob = await new Promise(r => shareCanvas.toBlob(r, 'image/png'));
+  const R = window.__result;
+  const name = 'crossings-' + (R.daily ? R.day : 'practice') + '.png';
+  const file = new File([blob], name, { type: 'image/png' });
+  const text = 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + ' · ' + R.total + ' pts';
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, url: GAME_URL }); return; }
+    if (navigator.share) { await navigator.share({ text: resultText(), url: GAME_URL }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  $('shareNote').textContent = 'Saved the image. Share it from your photos or downloads.';
+};
 function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
 $('copyBtn').onclick = async () => {
-  const bb = bbox(); let rows = [];
-  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = r * N + c; s += grid[i] ? (words[owner[i]] && words[owner[i]].rare ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
-  const txt = 'Crossings ' + (window.__result.daily ? '#' + window.__result.day : 'practice') + ' · ' + TH.name + '\n' + window.__result.total + ' pts · ' + words.length + '/5 words' + (window.__result.timeBonus ? ' · ' + fmt(window.__result.timeLeft) + ' left' : '') + '\n\n' + rows.join('\n');
+  const txt = resultText() + '\n' + GAME_URL;
   try { await navigator.clipboard.writeText(txt); $('copyBtn').textContent = 'Copied!'; }
   catch (e) { $('copyBtn').textContent = "Couldn't copy here"; }
   setTimeout(() => $('copyBtn').textContent = 'Copy results text', 2000);
@@ -571,7 +684,122 @@ $('viewBtn').onclick = () => {
   themeKey = d.theme; TH = themeSets(themeKey); grid = d.grid; owner = d.owner; words = d.list; over = true;
   showResults(d.res);
 };
+
+// ---------- modal: help / about / stats ----------
+let modalReturn = null;
+function openModal(title, html) {
+  modalReturn = document.activeElement;
+  $('modalTitle').textContent = title; $('modalBody').innerHTML = html;
+  $('modal').classList.remove('hidden'); $('modalClose').focus();
+}
+function closeModal() { $('modal').classList.add('hidden'); if (modalReturn && modalReturn.focus) modalReturn.focus(); }
+$('modalClose').onclick = closeModal;
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').classList.contains('hidden')) closeModal(); }, true);
+const modalOpen = () => !$('modal').classList.contains('hidden');
+
+function showHelp() {
+  openModal('How to play', $('helpTpl').innerHTML + '<button class="primary" id="helpGo">Got it</button>');
+  store.set('crossings-seen-help', '1');
+  $('helpGo').onclick = closeModal;
+}
+$('helpBtn').onclick = showHelp; $('helpLink').onclick = showHelp;
+
+const PUFF_SVG = '<svg viewBox="0 0 40 30" aria-hidden="true"><use href="#puffShape" style="fill:#C9C2B8"></use></svg>';
+function showAbout() {
+  openModal('About', `
+    <p style="margin:0; font-size:15px; line-height:1.5">A new theme every day. Build a little crossword board of five theme words before the clock runs out, then share its shape.</p>
+    <div class="eyebrow">Made by</div>
+    <div class="madeby">${PUFF_SVG}<div><div class="wordmark">pocket lint</div><div style="font-size:13px; color:var(--muted); margin-top:4px">Little games, found in your pocket.</div></div></div>
+    <div class="eyebrow">Settings</div>
+    <div class="toggle">Sounds <button class="secondary" id="sndT"></button></div>
+    <div class="toggle">Vibration <button class="secondary" id="vibT"></button></div>
+    <p class="note" style="text-align:left">Word list based on Hunspell en_US (SCOWL). Your scores stay on this device.</p>`);
+  const sync = () => { $('sndT').textContent = prefs.sound ? 'On' : 'Off'; $('vibT').textContent = prefs.vibe ? 'On' : 'Off'; };
+  $('sndT').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); sync(); sfx('ok'); };
+  $('vibT').onclick = () => { prefs.vibe = !prefs.vibe; savePrefs(); sync(); buzz(30); };
+  sync();
+}
+$('aboutLink').onclick = showAbout;
+
+// ---------- stats & streaks (from the saved daily results) ----------
+function dailyLog() {
+  const out = {};
+  try { for (let k = 0; k < localStorage.length; k++) { const key = localStorage.key(k); if (key.startsWith('crossings-day-')) { try { out[key.slice(14)] = JSON.parse(localStorage.getItem(key)); } catch (e) {} } } } catch (e) {}
+  return out;
+}
+function stats() {
+  const log = dailyLog(), dates = Object.keys(log).sort();
+  const shiftDay = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const today = dateKey(new Date());
+  // Current streak counts back from today (or from yesterday if today isn't played yet).
+  let streak = 0, d = log[today] ? today : shiftDay(today, -1);
+  while (log[d]) { streak++; d = shiftDay(d, -1); }
+  let maxStreak = 0, run = 0, prevD = null;
+  for (const x of dates) { run = prevD && shiftDay(prevD, 1) === x ? run + 1 : 1; maxStreak = Math.max(maxStreak, run); prevD = x; }
+  const totals = dates.map(x => log[x].total);
+  const hist = Array.from({ length: 14 }, (_, k) => { const x = shiftDay(today, k - 13); return { date: x, total: log[x] ? log[x].total : null }; });
+  return { played: dates.length, streak, maxStreak, best: totals.length ? Math.max(...totals) : 0, avg: totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : 0, hist };
+}
+function showStats() {
+  const s = stats(), top = Math.max(1, ...s.hist.map(h => h.total || 0));
+  openModal('Your stats', `
+    <div class="statgrid">
+      <div class="stat"><b>${s.played}</b><span>Played</span></div>
+      <div class="stat"><b>${s.streak}</b><span>Streak</span></div>
+      <div class="stat"><b>${s.maxStreak}</b><span>Best streak</span></div>
+      <div class="stat"><b>${s.best}</b><span>Top score</span></div>
+    </div>
+    <div class="card"><div class="row"><div class="brand" style="font-size:16px">Last 14 days</div><div class="eyebrow">Avg ${s.avg}</div></div>
+      <div class="hist" role="img" aria-label="Daily scores for the last 14 days">${s.hist.map(h => '<div class="' + (h.total === null ? 'miss' : '') + '" style="height:' + (h.total === null ? 3 : Math.max(6, 100 * h.total / top)) + '%" title="' + h.date + (h.total === null ? ': not played' : ': ' + h.total) + '"></div>').join('')}</div>
+    </div>
+    <p class="note">Daily games only. Practice rounds don't count.</p>`);
+}
+$('statsBtn').onclick = showStats;
+function refreshStreak() {
+  const s = stats();
+  $('streakLine').classList.toggle('hidden', s.streak < 2);
+  $('streakLine').textContent = '🔥 ' + s.streak + '-day streak' + (todayResult() ? '' : ' · play today to keep it going');
+}
+
+// ---------- sound & haptics ----------
+let prefs = { sound: true, vibe: true };
+try { Object.assign(prefs, JSON.parse(store.get('crossings-prefs') || '{}')); } catch (e) {}
+const savePrefs = () => store.set('crossings-prefs', JSON.stringify(prefs));
+let actx = null;
+function tone(freq, dur, type, when, vol) {
+  const t = actx.currentTime + (when || 0), o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function sfx(kind) {
+  if (!prefs.sound) return;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { return; }
+  if (kind === 'key') tone(620, 0.05, 'triangle', 0, 0.05);
+  else if (kind === 'ok') { tone(523, 0.12, 'triangle'); tone(784, 0.18, 'triangle', 0.08); }
+  else if (kind === 'rare') { [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.16, 'triangle', k * 0.07)); }
+  else if (kind === 'bad') tone(150, 0.18, 'sawtooth', 0, 0.06);
+  else if (kind === 'end') { [392, 523, 659, 784].forEach((f, k) => tone(f, 0.22, 'sine', k * 0.1, 0.1)); }
+}
+const buzz = ms => { if (prefs.vibe && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate(ms); } catch (e) {} };
+function shakeBoard() { const b = $('board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+function countUp(el, to) {
+  const t0 = performance.now(), dur = Math.min(900, 300 + to * 6);
+  const stepF = now => { const p = Math.min(1, (now - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(stepF); else { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } };
+  requestAnimationFrame(stepF);
+  setTimeout(() => { el.textContent = to; }, dur + 150); // in case animation frames are paused (background tab)
+}
+
+// ---------- startup: splash once per visit, help on first visit ----------
+(function boot() {
+  let seen = false; try { seen = sessionStorage.getItem('crossings-splash') === '1'; sessionStorage.setItem('crossings-splash', '1'); } catch (e) {}
+  const after = () => { if (!store.get('crossings-seen-help')) showHelp(); };
+  if (seen) { $('splash').remove(); after(); return; }
+  setTimeout(() => { $('splash').classList.add('out'); setTimeout(() => { $('splash').remove(); after(); }, 420); }, 1300);
+})();
 refreshHome();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
