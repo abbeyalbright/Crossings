@@ -1,0 +1,10 @@
+# Claude Code local settings (launch.json is shared on purpose)
+.claude/*
+!.claude/launch.json
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+node_modules/
