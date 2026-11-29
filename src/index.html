@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossings · a daily word game</title>
+<meta name="description" content="One theme a day. Five words, three minutes: build a little crossword board and share its shape.">
+<meta property="og:title" content="Crossings · a daily word game">
+<meta property="og:description" content="One theme a day. Five words, three minutes: build a little crossword board and share its shape.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://abbeyalbright.github.io/Crossings/">
+<meta property="og:image" content="https://abbeyalbright.github.io/Crossings/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1B2430">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crossings">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Nunito:wght@900&display=swap">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div class="sr-only" id="sr" aria-live="polite"></div>
+<div class="app" id="app">
+
+  <!-- HOME -->
+  <section id="home" class="app" style="padding:0">
+    <div class="row">
+      <div class="brand">Crossings</div>
+      <div class="row" style="gap:8px">
+        <div class="pill"><span id="bestLabel">Best: –</span></div>
+        <button class="iconbtn" id="statsBtn" aria-label="Your stats">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+        </button>
+        <button class="iconbtn" id="helpBtn" aria-label="How to play">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"></path></svg>
+        </button>
+        <button class="iconbtn modeBtn" aria-label="Switch light or dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+        </button>
+      </div>
+    </div>
+    <div class="hero">
+      <div class="eyebrow" id="dateLabel">Today's theme</div>
+      <h1 id="themeTitle" style="outline:none">At the Beach</h1>
+      <div class="chips"><span class="chip">3:00</span><span class="chip">5 words</span><span class="chip">Any letters</span></div>
+    </div>
+    <div class="card hidden" id="doneCard">
+      <div class="row"><div class="brand" style="font-size:16px">Today's score: <span id="doneScore">0</span></div><div class="eyebrow" id="doneWords"></div></div>
+      <div style="font-size:14px; color:var(--muted)">Next theme in <b id="countdown" style="color:var(--ink); font-variant-numeric:tabular-nums">--:--:--</b></div>
+      <button class="secondary" id="viewBtn">See today's results</button>
+    </div>
+    <div class="hidden" id="practiceWrap">
+      <div class="eyebrow" style="margin-bottom:8px">Practice (doesn't count)</div>
+      <div class="themepick" id="practicePick" role="group" aria-label="Practice a theme"></div>
+    </div>
+    <div class="streakline hidden" id="streakLine"></div>
+    <template id="helpTpl"><div class="steps">
+      <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Slide the whole board with the arrows.</span></div></div>
+      <div class="step"><div class="n">2</div><div><b>Five words, any length</b><span>A word locks in when you tap another square (or press Enter). Strong theme words score double, related words 1.5×, any other real word 1×. Each crossing adds +5, rare theme words add +15.</span></div></div>
+      <div class="step"><div class="n">3</div><div><b>Beat the clock</b><span>3 minutes. Place all five words early and leftover time becomes bonus points.</span></div></div>
+    </div></template>
+    <div style="flex-grow:1"></div>
+    <div class="toast show hidden" id="homeMsg" role="alert"></div>
+    <button class="primary" id="startBtn">Start the clock</button>
+    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
+  </section>
+
+  <!-- PLAY -->
+  <section id="play" class="app hidden" style="padding:0; gap:10px">
+    <div class="row">
+      <button class="iconbtn" id="quitBtn" aria-label="Back to home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+      </button>
+      <div style="text-align:center"><div class="eyebrow">Theme</div><div class="brand" style="font-size:18px" id="playTheme">At the Beach</div></div>
+      <div class="timer" id="timer" aria-live="off">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M10 2h4"></path></svg>
+        <span id="timeText">3:00</span>
+      </div>
+    </div>
+    <div class="status">
+      <div><b id="wordCount">Words 0/5</b><span class="dots" id="dots"></span></div>
+      <div style="color:var(--muted)">Score <b id="scoreText" style="color:var(--ink); font-size:16px">0</b></div>
+    </div>
+    <div class="boardwrap"><div class="board" id="board"></div></div>
+    <div class="shiftrow">
+      <span class="eyebrow" style="margin-right:auto">Move board</span>
+      <button class="iconbtn sbtn" data-shift="L" aria-label="Move board left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <button class="iconbtn sbtn" data-shift="U" aria-label="Move board up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"></path></svg></button>
+      <button class="iconbtn sbtn" data-shift="D" aria-label="Move board down"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+      <button class="iconbtn sbtn" data-shift="R" aria-label="Move board right"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+    </div>
+    <div class="preview">
+      <div>
+        <div class="wordrow"><div class="word" id="pWord"></div><span id="pTag"></span></div>
+        <div class="math" id="pMath">Tap a square to start a word</div>
+      </div>
+      <div class="seg" role="group" aria-label="Direction">
+        <button id="dirA" aria-pressed="true">Across</button>
+        <button id="dirD" aria-pressed="false">Down</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="kb" id="kb"></div>
+    <button class="finish" id="finishBtn">Finish early</button>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="app hidden" style="padding:0">
+    <div class="score">
+      <div class="eyebrow" id="rTheme">At the Beach</div>
+      <div class="big" id="rScore">0</div>
+      <div style="font-size:14px; color:var(--muted)" id="rSub"></div>
+    </div>
+    <div class="card" id="rWords"></div>
+    <div class="card" id="rBreak"></div>
+    <div class="card hidden" id="rHints"></div>
+    <div class="card" style="align-items:stretch">
+      <div class="brand" style="font-size:16px">Share your board</div>
+      <img class="shareimg" id="shareImg" alt="Your board's shape and score">
+      <button class="primary" id="shareBtn">Share</button>
+      <button class="secondary" id="copyBtn">Copy results text</button>
+      <div class="note" id="shareNote">No spoilers: the image only shows your board's shape.</div>
+    </div>
+    <button class="primary" id="againBtn">Play again</button>
+    <p class="note">Prototype: rarity comes from a hand-picked list, not real player data yet.</p>
+  </section>
+</div>
+
+<!-- MODAL (help / about / stats) -->
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="sheet">
+    <div class="row"><div class="brand" id="modalTitle"></div>
+      <button class="iconbtn" id="modalClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- SPLASH: no big puff here, so the puff dots the "i" -->
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="plw">pocket l<span class="idot">ı<svg class="puff" viewBox="0 0 40 30"><use href="#puffShape"></use></svg></span>nt</div>
+  <div class="presents">PRESENTS</div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><g id="puffShape" fill="#F4F0EA"><circle cx="12" cy="17" r="8"></circle><circle cx="20" cy="11" r="9"></circle><circle cx="29" cy="16" r="8"></circle><rect x="10" y="15" width="22" height="10" rx="5"></rect></g></defs>
+</svg>
+
+<script>/*__JS__*/</script>
+</body>
+</html>

@@ -469,7 +469,8 @@
       "trees",
       "valley",
       "wilderness",
-      "woods"
+      "woods",
+      "smores"
     ],
     "related": [
       "bait",
@@ -681,7 +682,10 @@
       "travel",
       "trip",
       "vacation",
-      "wind"
+      "wind",
+      "jetlag",
+      "wifi",
+      "checkin"
     ],
     "rare": [
       "aileron",
@@ -1639,7 +1643,8 @@
       "ward",
       "wards",
       "wheelchair",
-      "wound"
+      "wound",
+      "xray"
     ],
     "related": [
       "ache",
@@ -3633,7 +3638,8 @@
       "trees",
       "tropical",
       "vine",
-      "vines"
+      "vines",
+      "rainforest"
     ],
     "related": [
       "boots",
@@ -3811,7 +3817,8 @@
       "witches",
       "wizard",
       "zombie",
-      "zombies"
+      "zombies",
+      "halloween"
     ],
     "related": [
       "autumn",

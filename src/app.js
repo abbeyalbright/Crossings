@@ -1,0 +1,464 @@
+// Crossings UI: screens, board rendering, input, results, sharing, stats.
+// Game rules live in game.js. The build injects the theme data below and
+// inlines both files into index.html.
+const THEMES = __THEMES__;
+const SCHEDULE = __SCHEDULE__; // { "YYYY-MM-DD": themeKey } from data/schedule.json
+let DICT = new Set();          // loaded from dict.txt at startup
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+// ---------- light / dark ----------
+function applyMode(m) { document.documentElement.dataset.theme = m; }
+let mode = store.get('crossings-mode') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+applyMode(mode);
+document.querySelectorAll('.modeBtn').forEach(b => b.addEventListener('click', () => {
+  mode = mode === 'dark' ? 'light' : 'dark'; applyMode(mode); store.set('crossings-mode', mode);
+  if (!$('results').classList.contains('hidden')) drawShare();
+}));
+
+// ---------- dictionary ----------
+// The word list is a separate file so the page itself loads fast (and the
+// service worker can cache it for offline play).
+const dictReady = fetch('dict.txt').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(t => { DICT = new Set(t.split('\n')); })
+  .catch(() => { toastHome("Couldn't load the word list. Check your connection and reload."); });
+function toastHome(msg) { $('homeMsg').textContent = msg; $('homeMsg').classList.remove('hidden'); }
+
+// ---------- daily schedule ----------
+// Everyone gets the same theme on the same local calendar day. Day #1 = launch day.
+const EPOCH = Date.UTC(2026, 10, 16);
+const ORDER = Object.keys(THEMES);
+const dayStamp = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+const dateKey = d => new Date(dayStamp(d)).toISOString().slice(0, 10);
+const dayNumber = () => Math.floor((dayStamp(new Date()) - EPOCH) / 864e5) + 1;
+const dailyKey = () => (THEMES[SCHEDULE[dateKey(new Date())]] ? SCHEDULE[dateKey(new Date())] : null) || ORDER[(((dayNumber() - 1) % ORDER.length) + ORDER.length) % ORDER.length];
+const todayResult = () => { try { return JSON.parse(store.get('crossings-day-' + dateKey(new Date())) || 'null'); } catch (e) { return null; } };
+
+let themeKey = dailyKey(), isDaily = true;
+let TH = themeSets(THEMES[themeKey]);
+let lastDay = dateKey(new Date());
+function setTheme(k) { themeKey = k; TH = themeSets(THEMES[k]); }
+function refreshHome() {
+  lastDay = dateKey(new Date());
+  setTheme(dailyKey()); isDaily = true;
+  $('themeTitle').textContent = TH.name;
+  $('dateLabel').textContent = '#' + dayNumber() + ' · ' + new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  $('bestLabel').textContent = 'Best: ' + (store.get('crossings-best-' + themeKey) || '–');
+  const done = todayResult();
+  $('doneCard').classList.toggle('hidden', !done);
+  $('practiceWrap').classList.toggle('hidden', !done);
+  $('startBtn').classList.toggle('hidden', !!done);
+  if (done) {
+    $('doneScore').textContent = done.total; $('doneWords').textContent = done.words + '/5 words';
+    const others = ORDER.filter(k => k !== themeKey).sort((a, b) => THEMES[a].name.localeCompare(THEMES[b].name));
+    $('practicePick').innerHTML = '<select id="practiceSel" aria-label="Practice theme">' +
+      others.map(k => '<option value="' + k + '">' + THEMES[k].name + '</option>').join('') +
+      '</select><button id="practiceGo">Practice</button>';
+    $('practiceGo').onclick = () => { setTheme($('practiceSel').value); isDaily = false; start(); };
+  }
+  updateCountdown();
+  refreshStreak();
+}
+function updateCountdown() {
+  const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const s = Math.max(0, Math.floor((mid - now) / 1000));
+  $('countdown').textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  // Roll over to the new day's theme at midnight if the home screen is showing.
+  if (dateKey(now) !== lastDay && !$('home').classList.contains('hidden')) refreshHome();
+}
+setInterval(updateCountdown, 1000);
+
+// ---------- game ----------
+let G = createGame(DICT, TH), timeLeft = TIME, tick = null, over = true;
+const cellEl = i => $('board').children[i];
+// Screen-reader announcements (separate from the visible message bar).
+function say(msg) { const s = $('sr'); s.textContent = ''; setTimeout(() => { s.textContent = msg; }, 30); }
+
+function typeLetter(L) {
+  if (over) return;
+  if (G.sel === null) { toast('Tap a square to start'); return; }
+  const r = G.type(L);
+  if (r !== 'ok') {
+    toast(r === 'edge' ? 'No room left in that direction' : 'That square is already ' + r + ' — type ' + r + ' to go through it');
+    render(); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); return;
+  }
+  toast(''); render(); sfx('key'); buzz(8);
+  const last = G.pending[G.pending.length - 1]; if (last) cellEl(last.i).classList.add('typed');
+}
+function backspace() { if (!over) { G.backspace(); render(); } }
+function setDir(d) { if (over) return; G.setDir(d); render(); say(d === 'A' ? 'Across' : 'Down'); }
+function select(i) {
+  if (over) return;
+  // Tapping another square locks in a valid word first.
+  if (i !== G.sel && G.pending.length && !G.validate().err) { submit(true); if (over) return; G.sel = i; G.clearTyping(); render(); return; }
+  if (G.sel === i && G.typed.length === 0) G.dir = G.dir === 'A' ? 'D' : 'A';
+  G.sel = i; G.clearTyping(); toast(''); render();
+}
+function submit(auto) {
+  if (over) return false;
+  const r = G.commit();
+  if (r.err) { if (auto !== true) { toast(r.err); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); } return false; }
+  toast('+' + r.total + ' for ' + r.w.toUpperCase() + (r.rare ? ' · rare word!' : ''), true);
+  render();
+  r.cells.forEach((c, k) => { const el = cellEl(c); el.style.animationDelay = (k * 45) + 'ms'; el.classList.add('pop'); setTimeout(() => { el.style.animationDelay = ''; }, 400 + k * 45); });
+  sfx(r.rare ? 'rare' : 'ok'); buzz(r.rare ? [30, 50, 30] : 25);
+  if (G.words.length >= MAX_WORDS) end();
+  return true;
+}
+
+// ---------- rendering ----------
+function render() {
+  const b = $('board');
+  // Build the 81 squares once and update them in place, so the page never collapses and jumps.
+  if (b.children.length !== N * N) {
+    b.innerHTML = '';
+    for (let i = 0; i < N * N; i++) {
+      const c = document.createElement('button');
+      c.addEventListener('mousedown', e => e.preventDefault()); // no focus-scroll on click
+      c.addEventListener('click', () => select(i));
+      b.appendChild(c);
+    }
+  }
+  const { grid, owner, words, sel, dir, typed, pending, cursorAt } = G;
+  const cw = G.currentWord(), path = new Set();
+  if (sel !== null) { let i = sel; while (i !== -1) { path.add(i); i = G.next(i); } }
+  for (let i = 0; i < N * N; i++) {
+    const c = b.children[i], pend = G.pendAt(i);
+    c.className = 'cell'; c.textContent = '';
+    if (grid[i]) { c.classList.add('placed'); c.textContent = grid[i]; if (words[owner[i]] && words[owner[i]].rare) c.classList.add('rare'); }
+    else if (pend) { c.classList.add('pending'); c.textContent = pend.l; }
+    if (sel !== null && path.has(i) && !grid[i] && !pend && pending.length === 0 && i !== sel) c.classList.add('path');
+    if (i === sel && !typed.length) c.classList.add('sel');
+    if (typed.length && i === cursorAt) c.classList.add('cursor');
+    if (typed.length && i === sel && grid[i]) c.classList.add('through');
+    const L = G.letterAt(i);
+    c.setAttribute('aria-label', 'Row ' + (Math.floor(i / N) + 1) + ', column ' + (i % N + 1) + (L ? ', ' + L : ', empty') + (i === sel ? ', selected, ' + (dir === 'A' ? 'across' : 'down') : ''));
+    if (i === sel) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
+  }
+  document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !G.canShift(btn.dataset.shift); });
+  $('dirA').setAttribute('aria-pressed', dir === 'A'); $('dirD').setAttribute('aria-pressed', dir === 'D');
+  $('wordCount').textContent = 'Words ' + words.length + '/' + MAX_WORDS;
+  $('dots').innerHTML = Array.from({ length: MAX_WORDS }, (_, k) => '<span class="dot' + (k < words.length ? ' on' : '') + '"></span>').join('');
+  $('scoreText').textContent = words.reduce((a, x) => a + x.total, 0);
+  if (cw) {
+    const s = G.scoreWord(cw.text, cw.cells);
+    $('pWord').textContent = cw.text.toUpperCase();
+    $('pTag').innerHTML = s.f === 'none' ? '<span class="tag plain">Any word 1×</span>' : '<span class="tag fit">' + (s.f === 'strong' ? 'Strong fit 2×' : 'Related 1.5×') + '</span>';
+    $('pMath').textContent = cw.text.length + ' × ' + MULT[s.f] + (s.crosses ? ' + ' + (s.crosses * 5) + ' crossing' : '') + (s.rare ? ' + 15 rare' : '') + ' = ' + s.total;
+  } else {
+    $('pWord').textContent = ''; $('pTag').innerHTML = '';
+    $('pMath').textContent = sel === null ? (words.length ? 'Tap a square on or next to a word' : 'Tap any square, then type') : 'Type a word ' + (dir === 'A' ? 'across →' : 'down ↓') + ' · type board letters to go through them';
+  }
+}
+let toastTimer;
+function toast(msg, good) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast' + (msg ? ' show' : '') + (good ? ' good' : '');
+  clearTimeout(toastTimer); if (msg) toastTimer = setTimeout(() => { t.textContent = ''; t.className = 'toast'; }, 2600);
+}
+function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+function buildKeyboard() {
+  const kb = $('kb'); if (kb.children.length) return;
+  ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((r, ri) => {
+    const row = document.createElement('div'); row.className = 'kbrow';
+    const key = (cls, text, label, fn) => { const k = document.createElement('button'); k.className = cls; k.textContent = text; if (label) k.setAttribute('aria-label', label); k.onclick = fn; row.appendChild(k); };
+    const spacer = () => row.appendChild(Object.assign(document.createElement('span'), { className: 'spacer' }));
+    if (ri === 1) spacer();
+    if (ri === 2) key('key wide enter', 'Enter', 'Play word', () => submit());
+    for (const L of r) key('key', L, null, () => typeLetter(L));
+    if (ri === 1) spacer();
+    if (ri === 2) key('key wide', 'Del', 'Delete letter', backspace);
+    kb.appendChild(row);
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if ($('play').classList.contains('hidden') || over || modalOpen()) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const onCell = document.activeElement && document.activeElement.classList.contains('cell');
+  if (/^[a-zA-Z]$/.test(e.key)) { typeLetter(e.key.toUpperCase()); e.preventDefault(); }
+  else if (e.key === 'Backspace') { backspace(); e.preventDefault(); }
+  else if (e.key === 'Enter' && (onCell || !(document.activeElement instanceof HTMLButtonElement))) { submit(); e.preventDefault(); }
+  // Space switches direction. (Tab is left alone so keyboard users can move around the page.)
+  else if (e.key === ' ' && (onCell || !(document.activeElement instanceof HTMLButtonElement))) { setDir(G.dir === 'A' ? 'D' : 'A'); e.preventDefault(); }
+  else if (G.sel !== null && e.key.startsWith('Arrow')) {
+    const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -N, ArrowDown: N }[e.key], j = G.sel + m;
+    if (j >= 0 && j < N * N && (Math.abs(m) === N || Math.floor(j / N) === Math.floor(G.sel / N))) {
+      G.sel = j; G.clearTyping(); render();
+      if (onCell) cellEl(j).focus(); // keep keyboard focus on the selected square
+    }
+    e.preventDefault();
+  }
+});
+function shift(k) {
+  if (over) return;
+  if (!G.shift(k)) { toast(G.words.length ? "Can't move further that way" : 'Place a word first'); return; }
+  render(); say('Board moved ' + { L: 'left', R: 'right', U: 'up', D: 'down' }[k]);
+}
+document.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => shift(b.dataset.shift)));
+$('dirA').onclick = () => setDir('A'); $('dirD').onclick = () => setDir('D');
+
+// ---------- flow ----------
+function show(id) {
+  ['home', 'play', 'results'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  window.scrollTo(0, 0);
+  // Move focus to the new screen's heading so screen readers follow along.
+  const h = { home: 'themeTitle', play: 'playTheme', results: 'rScore' }[id];
+  if (h) { $(h).setAttribute('tabindex', '-1'); $(h).focus({ preventScroll: true }); }
+}
+async function start() {
+  if (!DICT.size) { $('startBtn').textContent = 'Loading words…'; await dictReady; $('startBtn').textContent = 'Start the clock'; if (!DICT.size) return; }
+  G = createGame(DICT, TH); timeLeft = TIME; over = false;
+  $('playTheme').textContent = TH.name; buildKeyboard(); render(); toast(''); show('play');
+  $('timeText').textContent = fmt(timeLeft); $('timer').classList.remove('low');
+  clearInterval(tick);
+  tick = setInterval(() => {
+    timeLeft--; $('timeText').textContent = fmt(Math.max(timeLeft, 0)); $('timer').classList.toggle('low', timeLeft <= 30);
+    if (timeLeft === 60 || timeLeft === 30 || timeLeft === 10) say(timeLeft + ' seconds left');
+    if (timeLeft <= 0) end();
+  }, 1000);
+}
+function end() {
+  if (over) return; over = true; clearInterval(tick);
+  const sc = finalScore(G.words, timeLeft), total = sc.total;
+  const best = parseInt(store.get('crossings-best-' + themeKey) || '0', 10);
+  const isBest = total > best; if (isBest) store.set('crossings-best-' + themeKey, String(total));
+  const res = { ...sc, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
+  res.sub = isBest && total > 0 ? 'New personal best!' : (best ? 'Your best: ' + best : (G.words.length ? 'Nice board!' : 'No words placed this time'));
+  if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, grid: G.grid, owner: G.owner, list: G.words }));
+  showResults(res, true);
+  sfx('end'); buzz(40);
+}
+function showResults(res, fresh) {
+  const { total, wordPts, crossPts, rarePts, timeBonus } = res, words = G.words;
+  window.__result = res;
+  $('rTheme').textContent = (res.daily ? '#' + res.day + ' · ' : 'Practice · ') + TH.name;
+  $('rScore').setAttribute('aria-label', total + ' points');
+  if (fresh && total > 0) { $('rScore').textContent = '0'; countUp($('rScore'), total); } else $('rScore').textContent = total;
+  $('rSub').textContent = res.sub;
+  $('againBtn').textContent = res.daily ? 'Back home' : 'Play again';
+  $('rWords').innerHTML = '<div class="row"><h2 class="brand" style="font-size:16px; margin:0">Your words</h2><div class="eyebrow">' + words.length + '/5</div></div>' +
+    (words.length ? words.map(x => '<div class="wrow"><div class="w"><b>' + x.w.toUpperCase() + '</b><span>' + x.w.length + ' × ' + MULT[x.f] + (x.f === 'strong' ? ' strong fit' : x.f === 'related' ? ' related' : ' any word') + (x.crosses ? ' · ' + x.crosses + ' crossing' + (x.crosses > 1 ? 's' : '') : '') + '</span></div>' + (x.rare ? '<span class="tag raretag">Rare</span>' : '') + '<div class="p">' + x.total + ' <span class="sr-only">points</span></div></div>').join('') : '<div class="note" style="text-align:left">No words this round.</div>');
+  $('rBreak').innerHTML = [['Word points', wordPts], ['Crossings', crossPts], ['Rare words', rarePts], ['Time bonus' + (words.length >= MAX_WORDS ? ' · ' + fmt(res.timeLeft) + ' left' : ' · needs all 5 words'), timeBonus]]
+    .map(([k, v]) => '<div class="brk"><span>' + k + '</span><span style="font-weight:600">+' + v + '</span></div>').join('');
+  // Hints: great theme words this player didn't use.
+  const miss = missedWords(TH, words.map(x => x.w), 5);
+  $('rHints').classList.toggle('hidden', !miss.length);
+  $('rHints').innerHTML = '<h2 class="brand" style="font-size:16px; margin:0">Words you could have played</h2>' +
+    '<div class="hints">' + miss.map(m => '<span class="hint' + (m.rare ? ' rare' : '') + '">' + m.w.toUpperCase() + (m.rare ? ' <small>rare</small>' : '') + '</span>').join('') + '</div>' +
+    '<div class="note" style="text-align:left">Strong ' + TH.name.replace(/^(At|In|On|Under) the /, '').toLowerCase() + ' words score double. Try them next time.</div>';
+  show('results'); drawShare();
+}
+function bbox() {
+  let r0 = N, r1 = -1, c0 = N, c1 = -1;
+  G.grid.forEach((l, i) => { if (l) { const r = Math.floor(i / N), c = i % N; r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); } });
+  return r1 < 0 ? null : { r0, r1, c0, c1 };
+}
+const isRareCell = i => G.words[G.owner[i]] && G.words[G.owner[i]].rare;
+function drawShare() {
+  const cv = document.createElement('canvas'), S = 600; cv.width = S; cv.height = S;
+  const x = cv.getContext('2d'), R = window.__result, words = G.words;
+  x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S);
+  x.fillStyle = '#FFFFFF'; x.font = '700 38px "Space Grotesk", sans-serif'; x.fillText('Crossings', 44, 82);
+  x.fillStyle = '#C9D3DC'; x.font = '500 24px Inter, sans-serif'; x.fillText((R.daily ? '#' + R.day + ' · ' : 'Practice · ') + TH.name + ' · ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), 44, 120);
+  x.textAlign = 'right'; x.fillStyle = '#FFFFFF'; x.font = '700 64px "Space Grotesk", sans-serif'; x.fillText(String(R.total), S - 44, 92);
+  x.fillStyle = '#C9D3DC'; x.font = '500 22px Inter, sans-serif'; x.fillText(words.length + '/5 words', S - 44, 124); x.textAlign = 'left';
+  const cell = 36, gap = 6, gx = 44, gy = 168;
+  for (let i = 0; i < N * N; i++) {
+    const r = Math.floor(i / N), c = i % N;
+    x.fillStyle = G.grid[i] ? (isRareCell(i) ? '#8FB3F2' : '#F28A4B') : '#2A3644';
+    roundRect(x, gx + c * (cell + gap), gy + r * (cell + gap), cell, cell, 7); x.fill();
+  }
+  x.fillStyle = '#C9D3DC'; x.font = '500 20px Inter, sans-serif';
+  const legendX = gx + 9 * (cell + gap) + 18;
+  const rareCount = words.filter(w => w.rare).length, crosses = words.reduce((a, w) => a + w.crosses, 0);
+  [['#F28A4B', words.length + ' words'], ['#8FB3F2', rareCount + ' rare'], [null, crosses + ' crossings']].forEach(([col, t], k) => {
+    const yy = gy + 250 + k * 40;
+    if (col) { x.fillStyle = col; roundRect(x, legendX, yy - 16, 18, 18, 4); x.fill(); }
+    else { x.strokeStyle = '#C9D3DC'; x.lineWidth = 2; roundRect(x, legendX + 1, yy - 15, 16, 16, 4); x.stroke(); }
+    x.fillStyle = '#C9D3DC'; x.fillText(t, legendX + 28, yy);
+  });
+  x.fillStyle = '#7F8C9A'; x.font = '600 16px Inter, sans-serif'; x.textAlign = 'right'; x.fillText('pocket lint games', S - 44, S - 26); x.textAlign = 'left';
+  shareCanvas = cv;
+  $('shareImg').src = cv.toDataURL('image/png');
+  $('shareImg').alt = 'Share image: ' + R.total + ' points, ' + words.length + ' of 5 words, ' + rareCount + ' rare, ' + crosses + ' crossings. Shows only the shape of your board.';
+}
+let shareCanvas = null;
+const GAME_URL = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://abbeyalbright.github.io/Crossings/';
+function resultText() {
+  const bb = bbox(), rows = [];
+  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = r * N + c; s += G.grid[i] ? (isRareCell(i) ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
+  const R = window.__result, st = stats().streak;
+  return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + G.words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (st > 1 && R.daily ? ' · 🔥' + st : '') + '\n\n' + rows.join('\n');
+}
+// Native share sheet with the image when the device supports it; otherwise download the PNG.
+$('shareBtn').onclick = async () => {
+  if (!shareCanvas) return;
+  const blob = await new Promise(r => shareCanvas.toBlob(r, 'image/png'));
+  const R = window.__result;
+  const name = 'crossings-' + (R.daily ? R.day : 'practice') + '.png';
+  const file = new File([blob], name, { type: 'image/png' });
+  const text = 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + ' · ' + R.total + ' pts';
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, url: GAME_URL }); return; }
+    if (navigator.share) { await navigator.share({ text: resultText(), url: GAME_URL }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  $('shareNote').textContent = 'Saved the image. Share it from your photos or downloads.';
+};
+function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+
+$('copyBtn').onclick = async () => {
+  const txt = resultText() + '\n' + GAME_URL;
+  try { await navigator.clipboard.writeText(txt); $('copyBtn').textContent = 'Copied!'; }
+  catch (e) { $('copyBtn').textContent = "Couldn't copy here"; }
+  setTimeout(() => $('copyBtn').textContent = 'Copy results text', 2000);
+};
+$('startBtn').onclick = start;
+$('againBtn').onclick = () => { refreshHome(); show('home'); };
+$('quitBtn').onclick = () => {
+  // Backing out of the daily game uses it up: score whatever is on the board.
+  if (isDaily && !over) { if (!confirm("Leave now? This counts as today's game.")) return; end(); }
+  clearInterval(tick); over = true; refreshHome(); show('home');
+};
+$('finishBtn').onclick = () => end();
+$('viewBtn').onclick = () => {
+  const d = todayResult(); if (!d) return;
+  setTheme(d.theme); G = createGame(DICT, TH); G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
+  showResults(d.res);
+};
+
+// ---------- modal: help / about / stats ----------
+let modalReturn = null;
+function openModal(title, html) {
+  modalReturn = document.activeElement;
+  $('modalTitle').textContent = title; $('modalBody').innerHTML = html;
+  $('modal').classList.remove('hidden'); $('app').inert = true; $('modalClose').focus();
+}
+function closeModal() { $('modal').classList.add('hidden'); $('app').inert = false; if (modalReturn && modalReturn.focus) modalReturn.focus(); }
+$('modalClose').onclick = closeModal;
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
+document.addEventListener('keydown', e => {
+  if (!modalOpen()) return;
+  if (e.key === 'Escape') { closeModal(); return; }
+  if (e.key === 'Tab') { // keep focus inside the dialog
+    const f = [...$('modal').querySelectorAll('button, select, a[href], [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
+    else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+  }
+}, true);
+const modalOpen = () => !$('modal').classList.contains('hidden');
+
+function showHelp() {
+  openModal('How to play', $('helpTpl').innerHTML + '<p class="note" style="text-align:left; margin:0">Keyboard: type letters, Enter plays the word, Backspace deletes, Space switches across/down, arrows move the selected square.</p><button class="primary" id="helpGo">Got it</button>');
+  store.set('crossings-seen-help', '1');
+  $('helpGo').onclick = closeModal;
+}
+$('helpBtn').onclick = showHelp; $('helpLink').onclick = showHelp;
+
+const PUFF_SVG = '<svg viewBox="0 0 40 30" aria-hidden="true"><use href="#puffShape" style="fill:#C9C2B8"></use></svg>';
+function showAbout() {
+  openModal('About', `
+    <p style="margin:0; font-size:15px; line-height:1.5">A new theme every day. Build a little crossword board of five theme words before the clock runs out, then share its shape.</p>
+    <div class="eyebrow">Made by</div>
+    <div class="madeby">${PUFF_SVG}<div><div class="wordmark">pocket lint</div><div style="font-size:13px; color:var(--muted); margin-top:4px">Little games, found in your pocket.</div></div></div>
+    <div class="eyebrow">Settings</div>
+    <div class="toggle"><span id="sndL">Sounds</span> <button class="secondary" id="sndT" role="switch" aria-labelledby="sndL"></button></div>
+    <div class="toggle"><span id="vibL">Vibration</span> <button class="secondary" id="vibT" role="switch" aria-labelledby="vibL"></button></div>
+    <p class="note" style="text-align:left">Word list based on Hunspell en_US (SCOWL). Your scores stay on this device.</p>`);
+  const sync = () => {
+    $('sndT').textContent = prefs.sound ? 'On' : 'Off'; $('sndT').setAttribute('aria-checked', prefs.sound);
+    $('vibT').textContent = prefs.vibe ? 'On' : 'Off'; $('vibT').setAttribute('aria-checked', prefs.vibe);
+  };
+  $('sndT').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); sync(); sfx('ok'); };
+  $('vibT').onclick = () => { prefs.vibe = !prefs.vibe; savePrefs(); sync(); buzz(30); };
+  sync();
+}
+$('aboutLink').onclick = showAbout;
+
+// ---------- stats & streaks (from the saved daily results) ----------
+function dailyLog() {
+  const out = {};
+  try { for (let k = 0; k < localStorage.length; k++) { const key = localStorage.key(k); if (key.startsWith('crossings-day-')) { try { out[key.slice(14)] = JSON.parse(localStorage.getItem(key)); } catch (e) {} } } } catch (e) {}
+  return out;
+}
+function stats() {
+  const log = dailyLog(), dates = Object.keys(log).sort();
+  const shiftDay = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const today = dateKey(new Date());
+  // Current streak counts back from today (or from yesterday if today isn't played yet).
+  let streak = 0, d = log[today] ? today : shiftDay(today, -1);
+  while (log[d]) { streak++; d = shiftDay(d, -1); }
+  let maxStreak = 0, run = 0, prevD = null;
+  for (const x of dates) { run = prevD && shiftDay(prevD, 1) === x ? run + 1 : 1; maxStreak = Math.max(maxStreak, run); prevD = x; }
+  const totals = dates.map(x => log[x].total);
+  const hist = Array.from({ length: 14 }, (_, k) => { const x = shiftDay(today, k - 13); return { date: x, total: log[x] ? log[x].total : null }; });
+  return { played: dates.length, streak, maxStreak, best: totals.length ? Math.max(...totals) : 0, avg: totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : 0, hist };
+}
+function showStats() {
+  const s = stats(), top = Math.max(1, ...s.hist.map(h => h.total || 0));
+  const played = s.hist.filter(h => h.total !== null);
+  openModal('Your stats', `
+    <div class="statgrid">
+      <div class="stat"><b>${s.played}</b><span>Played</span></div>
+      <div class="stat"><b>${s.streak}</b><span>Streak</span></div>
+      <div class="stat"><b>${s.maxStreak}</b><span>Best streak</span></div>
+      <div class="stat"><b>${s.best}</b><span>Top score</span></div>
+    </div>
+    <div class="card"><div class="row"><div class="brand" style="font-size:16px">Last 14 days</div><div class="eyebrow">Avg ${s.avg}</div></div>
+      <div class="hist" role="img" aria-label="${played.length ? 'Played ' + played.length + ' of the last 14 days. Scores: ' + played.map(h => h.total).join(', ') : 'No daily games in the last 14 days'}">${s.hist.map(h => '<div class="' + (h.total === null ? 'miss' : '') + '" style="height:' + (h.total === null ? 3 : Math.max(6, 100 * h.total / top)) + '%" title="' + h.date + (h.total === null ? ': not played' : ': ' + h.total) + '"></div>').join('')}</div>
+    </div>
+    <p class="note">Daily games only. Practice rounds don't count.</p>`);
+}
+$('statsBtn').onclick = showStats;
+function refreshStreak() {
+  const s = stats();
+  $('streakLine').classList.toggle('hidden', s.streak < 2);
+  $('streakLine').textContent = '🔥 ' + s.streak + '-day streak' + (todayResult() ? '' : ' · play today to keep it going');
+}
+
+// ---------- sound & haptics ----------
+let prefs = { sound: true, vibe: true };
+try { Object.assign(prefs, JSON.parse(store.get('crossings-prefs') || '{}')); } catch (e) {}
+const savePrefs = () => store.set('crossings-prefs', JSON.stringify(prefs));
+let actx = null;
+function tone(freq, dur, type, when, vol) {
+  const t = actx.currentTime + (when || 0), o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function sfx(kind) {
+  if (!prefs.sound) return;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { return; }
+  if (kind === 'key') tone(620, 0.05, 'triangle', 0, 0.05);
+  else if (kind === 'ok') { tone(523, 0.12, 'triangle'); tone(784, 0.18, 'triangle', 0.08); }
+  else if (kind === 'rare') { [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.16, 'triangle', k * 0.07)); }
+  else if (kind === 'bad') tone(150, 0.18, 'sawtooth', 0, 0.06);
+  else if (kind === 'end') { [392, 523, 659, 784].forEach((f, k) => tone(f, 0.22, 'sine', k * 0.1, 0.1)); }
+}
+const buzz = ms => { if (prefs.vibe && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate(ms); } catch (e) {} };
+function shakeBoard() { const b = $('board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+function countUp(el, to) {
+  const t0 = performance.now(), dur = Math.min(900, 300 + to * 6);
+  const stepF = now => { const p = Math.min(1, (now - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(stepF); else { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } };
+  requestAnimationFrame(stepF);
+  setTimeout(() => { el.textContent = to; }, dur + 150); // in case animation frames are paused (background tab)
+}
+
+// ---------- startup: splash once per visit, help on first visit ----------
+(function boot() {
+  let seen = false; try { seen = sessionStorage.getItem('crossings-splash') === '1'; sessionStorage.setItem('crossings-splash', '1'); } catch (e) {}
+  const after = () => { if (!store.get('crossings-seen-help')) showHelp(); };
+  if (seen) { $('splash').remove(); after(); return; }
+  setTimeout(() => { $('splash').classList.add('out'); setTimeout(() => { $('splash').remove(); after(); }, 420); }, 1300);
+})();
+refreshHome();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

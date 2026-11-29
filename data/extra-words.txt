@@ -1,0 +1,11 @@
+# Words the main dictionary is missing. One per line, lowercase a-z.
+# The build merges these into dict.txt. Lines starting with # are ignored.
+halloween
+rainforest
+rainforests
+xray
+xrays
+wifi
+jetlag
+smores
+checkin
