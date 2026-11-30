@@ -162,7 +162,7 @@ function render() {
     $('pMath').textContent = cw.text.length + ' × ' + MULT[s.f] + (s.crosses ? ' + ' + (s.crosses * 5) + ' crossing' : '') + (s.rare ? ' + 15 rare' : '') + ' = ' + s.total;
   } else {
     $('pWord').textContent = ''; $('pTag').innerHTML = '';
-    $('pMath').textContent = hint ? 'Hint: ' + hint.w.toUpperCase() + (hint.dir === 'A' ? ' across →' : ' down ↓') : sel === null ? (words.length ? 'Tap a square on or next to a word' : 'Tap any square, then type') : 'Type a word ' + (dir === 'A' ? 'across →' : 'down ↓') + ' · type board letters to go through them';
+    $('pMath').textContent = hint ? 'Hint: ' + hint.w.toUpperCase() + (hint.dir === 'A' ? ' across →' : ' down ↓') : '';
   }
 }
 let toastTimer;
