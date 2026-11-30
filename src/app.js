@@ -490,7 +490,7 @@ if (/[?&]debug/.test(location.search)) {
 // Android Chrome gives us an install prompt; iPhone needs instructions (Share → Add to Home Screen).
 let installEvt = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-function showInstall(on) { $('installBtn').classList.toggle('hidden', !on); document.querySelector('.installSep').classList.toggle('hidden', !on); }
+function showInstall(on) { $('installCard').classList.toggle('hidden', !on); }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(true); });
 window.addEventListener('appinstalled', () => { installEvt = null; showInstall(false); });
 if (!standalone() && location.protocol === 'https:') showInstall(true);

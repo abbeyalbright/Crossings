@@ -60,6 +60,11 @@
       <div class="themepick" id="practicePick" role="group" aria-label="Practice a theme"></div>
     </div>
     <div class="streakline hidden" id="streakLine"></div>
+    <div class="card installcard hidden" id="installCard">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 8v6M9 11l3 3 3-3M10.5 18.5h3"></path></svg>
+      <div style="flex:1"><b>Play it like an app</b><span>Add Crossings to your home screen. It opens full screen and works offline.</span></div>
+      <button class="secondary" id="installBtn">Add</button>
+    </div>
     <template id="helpTpl"><div class="steps">
       <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Keep typing and the board grows, or use the arrows to slide it (it grows when it hits an edge, up to 12×12).</span></div></div>
       <div class="step"><div class="n">2</div><div><b>Five words, any length</b><span>A word locks in when you tap another square (or press Enter). Strong theme words score double, related words 1.5×, any other real word 1×. Each crossing adds +5, rare theme words add +15.</span></div></div>
@@ -68,7 +73,7 @@
     <div style="flex-grow:1"></div>
     <div class="toast show hidden" id="homeMsg" role="alert"></div>
     <button class="primary" id="startBtn">Start the clock</button>
-    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button><span aria-hidden="true" class="installSep hidden">·</span><button id="installBtn" class="hidden">Add to home screen</button></div>
+    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
   </section>
 
   <!-- PLAY -->

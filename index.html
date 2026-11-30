@@ -120,7 +120,7 @@ button { font-family:inherit; cursor:pointer; }
 .shareimg { width:100%; max-width:300px; align-self:center; border-radius:20px; display:block; }
 .note { font-size:12px; color:var(--muted); text-align:center; line-height:1.4; }
 .hidden { display:none !important; }
-section.app { min-height: calc(100vh - 44px); }
+section.app { min-height: calc(100svh - 44px); }
 @media (max-width:420px) { .pill { display:none; } }
 .links { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
 .links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
@@ -197,6 +197,10 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
    them shrink to fit their content, so the whole screen changed width as you typed.
    Make them always fill the column. */
 .app > section.app { width:100%; margin:0; align-self:stretch; }
+.installcard { flex-direction:row; align-items:center; gap:12px; }
+.installcard b { display:block; font-size:15px; margin-bottom:2px; }
+.installcard span { font-size:13px; color:var(--muted); line-height:1.35; }
+.installcard .secondary { min-height:44px; flex:none; }
 </style>
 </head>
 <body>
@@ -235,6 +239,11 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
       <div class="themepick" id="practicePick" role="group" aria-label="Practice a theme"></div>
     </div>
     <div class="streakline hidden" id="streakLine"></div>
+    <div class="card installcard hidden" id="installCard">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 8v6M9 11l3 3 3-3M10.5 18.5h3"></path></svg>
+      <div style="flex:1"><b>Play it like an app</b><span>Add Crossings to your home screen. It opens full screen and works offline.</span></div>
+      <button class="secondary" id="installBtn">Add</button>
+    </div>
     <template id="helpTpl"><div class="steps">
       <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Keep typing and the board grows, or use the arrows to slide it (it grows when it hits an edge, up to 12×12).</span></div></div>
       <div class="step"><div class="n">2</div><div><b>Five words, any length</b><span>A word locks in when you tap another square (or press Enter). Strong theme words score double, related words 1.5×, any other real word 1×. Each crossing adds +5, rare theme words add +15.</span></div></div>
@@ -243,7 +252,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
     <div style="flex-grow:1"></div>
     <div class="toast show hidden" id="homeMsg" role="alert"></div>
     <button class="primary" id="startBtn">Start the clock</button>
-    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button><span aria-hidden="true" class="installSep hidden">·</span><button id="installBtn" class="hidden">Add to home screen</button></div>
+    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
   </section>
 
   <!-- PLAY -->
@@ -325,7 +334,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
   <defs><g id="puffShape" fill="#F4F0EA"><circle cx="12" cy="17" r="8"></circle><circle cx="20" cy="11" r="9"></circle><circle cx="29" cy="16" r="8"></circle><rect x="10" y="15" width="22" height="10" rx="5"></rect></g></defs>
 </svg>
 
-<script>const BUILD = "11-30 15:18";
+<script>const BUILD = "11-30 15:27";
 // Crossings game rules: board, typing, validation and scoring.
 // No DOM here, so tests can run it in Node (tests/game.test.mjs).
 // The build inlines this file into index.html (it strips the `export` keywords).
@@ -983,7 +992,7 @@ if (/[?&]debug/.test(location.search)) {
 // Android Chrome gives us an install prompt; iPhone needs instructions (Share → Add to Home Screen).
 let installEvt = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-function showInstall(on) { $('installBtn').classList.toggle('hidden', !on); document.querySelector('.installSep').classList.toggle('hidden', !on); }
+function showInstall(on) { $('installCard').classList.toggle('hidden', !on); }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(true); });
 window.addEventListener('appinstalled', () => { installEvt = null; showInstall(false); });
 if (!standalone() && location.protocol === 'https:') showInstall(true);

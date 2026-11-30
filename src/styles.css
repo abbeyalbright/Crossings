@@ -96,7 +96,7 @@ button { font-family:inherit; cursor:pointer; }
 .shareimg { width:100%; max-width:300px; align-self:center; border-radius:20px; display:block; }
 .note { font-size:12px; color:var(--muted); text-align:center; line-height:1.4; }
 .hidden { display:none !important; }
-section.app { min-height: calc(100vh - 44px); }
+section.app { min-height: calc(100svh - 44px); }
 @media (max-width:420px) { .pill { display:none; } }
 .links { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
 .links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
@@ -173,3 +173,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
    them shrink to fit their content, so the whole screen changed width as you typed.
    Make them always fill the column. */
 .app > section.app { width:100%; margin:0; align-self:stretch; }
+.installcard { flex-direction:row; align-items:center; gap:12px; }
+.installcard b { display:block; font-size:15px; margin-bottom:2px; }
+.installcard span { font-size:13px; color:var(--muted); line-height:1.35; }
+.installcard .secondary { min-height:44px; flex:none; }
