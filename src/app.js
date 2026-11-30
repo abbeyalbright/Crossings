@@ -148,7 +148,7 @@ function render() {
   $('hintBtn').disabled = over || !!tut || hintsUsed >= MAX_HINTS;
   $('hintBtn').classList.toggle('hidden', !!tut);
   if (tut) tutCheck();
-  $('hintLeft').textContent = MAX_HINTS - hintsUsed;
+  $('hintLeft').textContent = (MAX_HINTS - hintsUsed) + '/' + MAX_HINTS;
   $('hintBtn').setAttribute('aria-label', 'Hint, costs ' + HINT_COST + ' points, ' + (MAX_HINTS - hintsUsed) + ' left');
   document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !(G.canShift(btn.dataset.shift) || (G.words.length && G.canGrow(btn.dataset.shift))); });
   $('dirA').setAttribute('aria-pressed', dir === 'A'); $('dirD').setAttribute('aria-pressed', dir === 'D');
