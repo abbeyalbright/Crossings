@@ -71,6 +71,8 @@ setInterval(updateCountdown, 1000);
 
 // ---------- game ----------
 let G = createGame(DICT, TH), timeLeft = TIME, tick = null, over = true;
+let hintsUsed = 0, hint = null; // hint = { w, sel, dir } currently shown on the board
+let tut = null;                 // tutorial state while the guided game is running
 const cellEl = i => $('board').children[i];
 // Screen-reader announcements (separate from the visible message bar).
 function say(msg) { const s = $('sr'); s.textContent = ''; setTimeout(() => { s.textContent = msg; }, 30); }
@@ -100,8 +102,10 @@ function submit(auto) {
   if (over) return false;
   const r = G.commit();
   if (r.err) { if (auto !== true) { toast(r.err); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); } return false; }
+  hint = null;
   toast('+' + r.total + ' for ' + r.w.toUpperCase() + (r.rare ? ' · rare word!' : ''), true);
   render();
+  if (tut) { tutNext(); return true; }
   r.cells.forEach((c, k) => { const el = cellEl(c); el.style.animationDelay = (k * 45) + 'ms'; el.classList.add('pop'); setTimeout(() => { el.style.animationDelay = ''; }, 400 + k * 45); });
   sfx(r.rare ? 'rare' : 'ok'); buzz(r.rare ? [30, 50, 30] : 25);
   if (G.words.length >= MAX_WORDS) end();
@@ -139,11 +143,18 @@ function render() {
     c.setAttribute('aria-label', 'Row ' + (Math.floor(i / G.C) + 1) + ', column ' + (i % G.C + 1) + (L ? ', ' + L : ', empty') + (i === sel ? ', selected, ' + (dir === 'A' ? 'across' : 'down') : ''));
     if (i === sel) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
   }
+  if (hint) { const [r0, c0] = G.rc(hint.sel); for (let k = 0; k < hint.w.length; k++) { const i = G.at(r0 + (hint.dir === 'D' ? k : 0), c0 + (hint.dir === 'A' ? k : 0)); if (b.children[i]) b.children[i].classList.add('hinted'); } }
+  if (tut && tut.target !== null && b.children[tut.target]) b.children[tut.target].classList.add('coachme');
+  $('hintBtn').disabled = over || !!tut || hintsUsed >= MAX_HINTS;
+  $('hintBtn').classList.toggle('hidden', !!tut);
+  if (tut) tutCheck();
+  $('hintLeft').textContent = MAX_HINTS - hintsUsed;
+  $('hintBtn').setAttribute('aria-label', 'Hint, costs ' + HINT_COST + ' points, ' + (MAX_HINTS - hintsUsed) + ' left');
   document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !(G.canShift(btn.dataset.shift) || (G.words.length && G.canGrow(btn.dataset.shift))); });
   $('dirA').setAttribute('aria-pressed', dir === 'A'); $('dirD').setAttribute('aria-pressed', dir === 'D');
   $('wordCount').textContent = 'Words ' + words.length + '/' + MAX_WORDS;
   $('dots').innerHTML = Array.from({ length: MAX_WORDS }, (_, k) => '<span class="dot' + (k < words.length ? ' on' : '') + '"></span>').join('');
-  $('scoreText').textContent = words.reduce((a, x) => a + x.total, 0);
+  $('scoreText').textContent = Math.max(0, words.reduce((a, x) => a + x.total, 0) - hintsUsed * HINT_COST);
   if (cw) {
     const s = G.scoreWord(cw.text, cw.cells);
     $('pWord').textContent = cw.text.toUpperCase();
@@ -151,7 +162,7 @@ function render() {
     $('pMath').textContent = cw.text.length + ' × ' + MULT[s.f] + (s.crosses ? ' + ' + (s.crosses * 5) + ' crossing' : '') + (s.rare ? ' + 15 rare' : '') + ' = ' + s.total;
   } else {
     $('pWord').textContent = ''; $('pTag').innerHTML = '';
-    $('pMath').textContent = sel === null ? (words.length ? 'Tap a square on or next to a word' : 'Tap any square, then type') : 'Type a word ' + (dir === 'A' ? 'across →' : 'down ↓') + ' · type board letters to go through them';
+    $('pMath').textContent = hint ? 'Hint: ' + hint.w.toUpperCase() + (hint.dir === 'A' ? ' across →' : ' down ↓') : sel === null ? (words.length ? 'Tap a square on or next to a word' : 'Tap any square, then type') : 'Type a word ' + (dir === 'A' ? 'across →' : 'down ↓') + ' · type board letters to go through them';
   }
 }
 let toastTimer;
@@ -196,6 +207,7 @@ document.addEventListener('keydown', e => {
 });
 function shift(k) {
   if (over) return;
+  hint = null;
   const r = G.shift(k), side = { L: 'left', R: 'right', U: 'up', D: 'down' }[k];
   if (!r) { toast(G.words.length ? 'The board is as big as it gets' : 'Place a word first'); return; }
   render();
@@ -203,6 +215,17 @@ function shift(k) {
   else say('Board moved ' + side);
 }
 document.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => shift(b.dataset.shift)));
+function useHint() {
+  if (over || tut || hintsUsed >= MAX_HINTS) return;
+  const h = G.hint();
+  if (!h) { toast('No theme word fits right now. Try moving the board.'); return; }
+  hintsUsed++; hint = h;
+  G.sel = h.sel; G.setDir(h.dir);
+  toast('Hint: ' + h.w.toUpperCase() + ' (−' + HINT_COST + ' points)', true);
+  say('Hint: ' + h.w + ', ' + (h.dir === 'A' ? 'across' : 'down') + ' from the selected square. Costs ' + HINT_COST + ' points.');
+  render(); sfx('ok');
+}
+$('hintBtn').onclick = useHint;
 $('dirA').onclick = () => setDir('A'); $('dirD').onclick = () => setDir('D');
 
 // ---------- flow ----------
@@ -215,7 +238,7 @@ function show(id) {
 }
 async function start() {
   if (!DICT.size) { $('startBtn').textContent = 'Loading words…'; await dictReady; $('startBtn').textContent = 'Start the clock'; if (!DICT.size) return; }
-  G = createGame(DICT, TH); timeLeft = TIME; over = false;
+  G = createGame(DICT, TH); timeLeft = TIME; over = false; hintsUsed = 0; hint = null; tut = null; $('coach').classList.add('hidden'); $('finishBtn').textContent = 'Finish early';
   $('playTheme').textContent = TH.name; buildKeyboard(); render(); toast(''); show('play');
   $('timeText').textContent = fmt(timeLeft); $('timer').classList.remove('low');
   clearInterval(tick);
@@ -227,10 +250,10 @@ async function start() {
 }
 function end() {
   if (over) return; over = true; clearInterval(tick);
-  const sc = finalScore(G.words, timeLeft), total = sc.total;
+  const sc = finalScore(G.words, timeLeft, hintsUsed), total = sc.total;
   const best = parseInt(store.get('crossings-best-' + themeKey) || '0', 10);
   const isBest = total > best; if (isBest) store.set('crossings-best-' + themeKey, String(total));
-  const res = { ...sc, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
+  const res = { ...sc, hints: hintsUsed, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
   res.sub = isBest && total > 0 ? 'New personal best!' : (best ? 'Your best: ' + best : (G.words.length ? 'Nice board!' : 'No words placed this time'));
   if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, R: G.R, C: G.C, grid: G.grid, owner: G.owner, list: G.words }));
   showResults(res, true);
@@ -246,8 +269,8 @@ function showResults(res, fresh) {
   $('againBtn').textContent = res.daily ? 'Back home' : 'Play again';
   $('rWords').innerHTML = '<div class="row"><h2 class="brand" style="font-size:16px; margin:0">Your words</h2><div class="eyebrow">' + words.length + '/5</div></div>' +
     (words.length ? words.map(x => '<div class="wrow"><div class="w"><b>' + x.w.toUpperCase() + '</b><span>' + x.w.length + ' × ' + MULT[x.f] + (x.f === 'strong' ? ' strong fit' : x.f === 'related' ? ' related' : ' any word') + (x.crosses ? ' · ' + x.crosses + ' crossing' + (x.crosses > 1 ? 's' : '') : '') + '</span></div>' + (x.rare ? '<span class="tag raretag">Rare</span>' : '') + '<div class="p">' + x.total + ' <span class="sr-only">points</span></div></div>').join('') : '<div class="note" style="text-align:left">No words this round.</div>');
-  $('rBreak').innerHTML = [['Words', wordPts], ['Crossings', crossPts], ['Rare', rarePts], ['Time', timeBonus]]
-    .map(([k, v]) => '<span>' + k + ' <b>+' + v + '</b></span>').join('<span aria-hidden="true">·</span>');
+  $('rBreak').innerHTML = [['Words', wordPts], ['Crossings', crossPts], ['Rare', rarePts], ['Time', timeBonus], ...(res.hints ? [['Hints', res.hintPts]] : [])]
+    .map(([k, v]) => '<span>' + k + ' <b>' + (v < 0 ? '−' + -v : '+' + v) + '</b></span>').join('<span aria-hidden="true">·</span>');
   $('rBreak').title = words.length >= MAX_WORDS ? 'Time bonus: ' + fmt(res.timeLeft) + ' left' : 'Time bonus needs all 5 words';
   // Hints: great theme words this player didn't use.
   const miss = missedWords(TH, words.map(x => x.w), 5);
@@ -270,7 +293,7 @@ function drawShare() {
   x.fillStyle = '#FFFFFF'; x.font = '700 38px "Space Grotesk", sans-serif'; x.fillText('Crossings', 44, 82);
   x.fillStyle = '#C9D3DC'; x.font = '500 24px Inter, sans-serif'; x.fillText((R.daily ? '#' + R.day + ' · ' : 'Practice · ') + TH.name + ' · ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), 44, 120);
   x.textAlign = 'right'; x.fillStyle = '#FFFFFF'; x.font = '700 64px "Space Grotesk", sans-serif'; x.fillText(String(R.total), S - 44, 92);
-  x.fillStyle = '#C9D3DC'; x.font = '500 22px Inter, sans-serif'; x.fillText(words.length + '/5 words', S - 44, 124); x.textAlign = 'left';
+  x.fillStyle = '#C9D3DC'; x.font = '500 22px Inter, sans-serif'; x.fillText(words.length + '/5 words' + (R.hints ? ' · ' + R.hints + ' hint' + (R.hints > 1 ? 's' : '') : ''), S - 44, 124); x.textAlign = 'left';
   const span = 9 * 42 - 6, nmax = Math.max(G.R, G.C), gap = nmax > 9 ? 4 : 6, cell = (span - (nmax - 1) * gap) / nmax, gx = 44, gy = 168;
   for (let i = 0; i < G.R * G.C; i++) {
     const [r, c] = G.rc(i);
@@ -297,7 +320,7 @@ function resultText() {
   const bb = bbox(), rows = [];
   if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = G.at(r, c); s += G.grid[i] ? (isRareCell(i) ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
   const R = window.__result, st = stats().streak;
-  return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + G.words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (st > 1 && R.daily ? ' · 🔥' + st : '') + '\n\n' + rows.join('\n');
+  return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + G.words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (R.hints ? ' · 💡' + R.hints : '') + (st > 1 && R.daily ? ' · 🔥' + st : '') + '\n\n' + rows.join('\n');
 }
 // Native share sheet with the image when the device supports it; otherwise download the PNG.
 $('shareBtn').onclick = async () => {
@@ -327,15 +350,70 @@ $('startBtn').onclick = start;
 $('againBtn').onclick = () => { refreshHome(); show('home'); };
 $('quitBtn').onclick = () => {
   // Backing out of the daily game uses it up: score whatever is on the board.
+  if (tut) { endTutorial(false); return; }
   if (isDaily && !over) { if (!confirm("Leave now? This counts as today's game.")) return; end(); }
   clearInterval(tick); over = true; refreshHome(); show('home');
 };
-$('finishBtn').onclick = () => end();
+$('finishBtn').onclick = () => { if (tut) endTutorial(false); else end(); };
 $('viewBtn').onclick = () => {
   const d = todayResult(); if (!d) return;
   setTheme(d.theme); G = createGame(DICT, TH); G.R = d.R || N; G.C = d.C || N; G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
   showResults(d.res);
 };
+
+// ---------- guided tutorial ----------
+// An untimed practice game on a tiny theme. A coach bubble walks through the
+// basics one step at a time; each step finishes when the player does it.
+const TUT_THEME = { name: 'Pets', strong: ['cat', 'dog', 'toy', 'pet', 'fish', 'bird', 'bone', 'leash', 'puppy', 'kitten', 'collar', 'treat'], related: ['tail', 'paw', 'fur', 'vet', 'yarn', 'ball', 'bowl'], rare: [] };
+const tutSteps = [
+  { text: () => 'This is a practice round with <b>no clock</b>. The practice theme is <b>Pets</b>. Tap the glowing square to start a word.',
+    target: () => G.at(5, 2), done: () => G.sel === G.at(5, 2) },
+  { text: () => 'Type <b>CAT</b>, then press <b>Enter</b>. Words that fit the theme score double.', target: () => null, onCommit: true },
+  { text: () => 'Every new word has to <b>cross</b> a word on the board. Tap the glowing <b>' + tutLetter() + '</b>.',
+    target: () => tutCross(), done: () => G.sel === tutCross() },
+  { text: () => 'Tap it <b>again</b> to switch to <b>Down</b> (or use the Down button).',
+    target: () => tutCross(), done: () => G.sel === tutCross() && G.dir === 'D' },
+  { text: () => 'Now type ' + (tutLetter() === 'T' ? '<b>TOY</b>' : 'a pet word starting with <b>' + tutLetter() + '</b>') + '. Type the <b>' + tutLetter() + '</b> too: words go through letters already on the board. Then press <b>Enter</b>.', target: () => null, onCommit: true },
+];
+const tutCross = () => { const w = G.words[0]; return w ? w.cells[w.cells.length - 1] : null; };
+const tutLetter = () => G.grid[tutCross()] || 'T';
+function tutShow() {
+  const s = tutSteps[tut.i]; tut.target = s.target();
+  $('coach').innerHTML = '<span class="sr-only">Step ' + (tut.i + 1) + ' of ' + tutSteps.length + '. </span>' + s.text();
+  $('coach').classList.remove('hidden');
+}
+function tutCheck() {
+  const s = tutSteps[tut.i];
+  if (s.done && s.done()) { tutNext(); }
+}
+function tutNext() {
+  tut.i++;
+  if (tut.i >= tutSteps.length) { over = true; $('coach').classList.add('hidden'); setTimeout(() => endTutorial(true), 900); return; }
+  tutShow(); render();
+}
+async function startTutorial() {
+  if (modalOpen()) closeModal();
+  if (!DICT.size) { await dictReady; if (!DICT.size) return; }
+  clearInterval(tick);
+  isDaily = false; TH = themeSets(TUT_THEME);
+  G = createGame(DICT, TH); over = false; hintsUsed = 0; hint = null;
+  tut = { i: 0, target: null };
+  $('playTheme').textContent = 'Tutorial · Pets'; $('timeText').textContent = 'No clock'; $('timer').classList.remove('low');
+  $('finishBtn').textContent = 'Skip tutorial'; buildKeyboard(); toast(''); show('play'); tutShow(); render();
+}
+function endTutorial(finished) {
+  tut = null; over = true; $('coach').classList.add('hidden');
+  store.set('crossings-seen-tut', '1'); store.set('crossings-seen-help', '1');
+  refreshHome(); show('home');
+  if (!finished) return;
+  sfx('end');
+  openModal("You're ready!", '<div class="steps">' +
+    '<div class="step"><div class="n">1</div><div><b>Five words, three minutes</b><span>The real game has a 3:00 clock. Place all five words early and leftover time becomes bonus points.</span></div></div>' +
+    '<div class="step"><div class="n">2</div><div><b>Scoring</b><span>Strong theme words 2×, related 1.5×, any other real word 1×. +5 for each crossing, +15 for a rare theme word.</span></div></div>' +
+    '<div class="step"><div class="n">3</div><div><b>Stuck?</b><span>Tap 💡 Hint to see a theme word that fits (−' + HINT_COST + ' points, up to ' + MAX_HINTS + ' per game). Out of room? Keep typing and the board grows, or slide it with the arrows.</span></div></div>' +
+    '</div><button class="primary" id="tutGo">' + (todayResult() ? 'Done' : "Play today's game") + '</button>');
+  $('tutGo').onclick = () => { closeModal(); if (!todayResult()) start(); };
+}
 
 // ---------- modal: help / about / stats ----------
 let modalReturn = null;
@@ -361,9 +439,10 @@ document.addEventListener('keydown', e => {
 const modalOpen = () => !$('modal').classList.contains('hidden');
 
 function showHelp() {
-  openModal('How to play', $('helpTpl').innerHTML + '<p class="note" style="text-align:left; margin:0">Keyboard: type letters, Enter plays the word, Backspace deletes, Space switches across/down, arrows move the selected square.</p><button class="primary" id="helpGo">Got it</button>');
+  openModal('How to play', $('helpTpl').innerHTML + '<p class="note" style="text-align:left; margin:0">Keyboard: type letters, Enter plays the word, Backspace deletes, Space switches across/down, arrows move the selected square.</p><button class="primary" id="helpGo">Got it</button><button class="secondary" id="helpTut">Play the guided tutorial</button>');
   store.set('crossings-seen-help', '1');
   $('helpGo').onclick = closeModal;
+  $('helpTut').onclick = () => { if (!over && !tut && isDaily) { closeModal(); toast('Finish this game first'); return; } startTutorial(); };
 }
 $('helpBtn').onclick = showHelp;
 
@@ -457,7 +536,7 @@ function countUp(el, to) {
 // ---------- startup: splash once per visit, help on first visit ----------
 (function boot() {
   let seen = false; try { seen = sessionStorage.getItem('crossings-splash') === '1'; sessionStorage.setItem('crossings-splash', '1'); } catch (e) {}
-  const after = () => { if (!store.get('crossings-seen-help')) showHelp(); };
+  const after = () => { if (!store.get('crossings-seen-help')) startTutorial(); };
   if (seen) { $('splash').remove(); after(); return; }
   setTimeout(() => { $('splash').classList.add('out'); setTimeout(() => { $('splash').remove(); after(); }, 420); }, 1300);
 })();

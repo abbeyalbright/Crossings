@@ -22,12 +22,15 @@ export function fit(TH, w) {
 export const isRare = (TH, w) => bases(w).some(x => TH.rare.has(x));
 
 // Final score from a list of played words (each has base, crosses, rare).
-export function finalScore(words, timeLeft) {
+// Each hint used costs HINT_COST points (the total never goes below 0).
+export const MAX_HINTS = 3, HINT_COST = 10;
+export function finalScore(words, timeLeft, hints = 0) {
   const wordPts = words.reduce((a, x) => a + x.base, 0);
   const crossPts = words.reduce((a, x) => a + x.crosses * 5, 0);
   const rarePts = words.filter(x => x.rare).length * 15;
   const timeBonus = words.length >= MAX_WORDS ? Math.floor(Math.max(timeLeft, 0) / 4) : 0;
-  return { wordPts, crossPts, rarePts, timeBonus, total: wordPts + crossPts + rarePts + timeBonus };
+  const hintPts = -hints * HINT_COST;
+  return { wordPts, crossPts, rarePts, timeBonus, hintPts, hints, total: Math.max(0, wordPts + crossPts + rarePts + timeBonus + hintPts) };
 }
 
 // Hints for the results page: the best theme words the player didn't use.
@@ -126,6 +129,53 @@ export function createGame(dict, TH) {
     g.words.push(word);
     g.pending = []; g.typed = []; g.sel = null; g.cursorAt = null;
     return word;
+  };
+
+  // Could word w be played starting at square s in direction d, on the board as it is?
+  // Same rules as typing + validate: through-letters must match, the word can't
+  // touch other letters at its ends, it must cross (after the first word), and any
+  // sideways words it forms must be real. Returns the number of crossings, or -1.
+  g.fits = (w, s, d) => {
+    const [r0, c0] = g.rc(s), dr = d === 'D' ? 1 : 0, dc = d === 'A' ? 1 : 0, U = w.toUpperCase();
+    const inside = (r, c) => r >= 0 && r < g.R && c >= 0 && c < g.C;
+    if (!inside(r0 + dr * (w.length - 1), c0 + dc * (w.length - 1))) return -1;
+    if (inside(r0 - dr, c0 - dc) && g.grid[g.at(r0 - dr, c0 - dc)]) return -1;
+    const re = r0 + dr * w.length, ce = c0 + dc * w.length;
+    if (inside(re, ce) && g.grid[g.at(re, ce)]) return -1;
+    let crosses = 0, fresh = 0;
+    for (let k = 0; k < w.length; k++) {
+      const r = r0 + dr * k, c = c0 + dc * k, L = g.grid[g.at(r, c)];
+      if (L) { if (L !== U[k]) return -1; crosses++; continue; }
+      fresh++;
+      // sideways word through this new tile
+      const pr = dc, pc = dr; let a = 0, b = 0;
+      while (inside(r - pr * (a + 1), c - pc * (a + 1)) && g.grid[g.at(r - pr * (a + 1), c - pc * (a + 1))]) a++;
+      while (inside(r + pr * (b + 1), c + pc * (b + 1)) && g.grid[g.at(r + pr * (b + 1), c + pc * (b + 1))]) b++;
+      if (a + b) {
+        let x = ''; for (let t = -a; t <= b; t++) x += t === 0 ? U[k] : g.grid[g.at(r + pr * t, c + pc * t)];
+        if (!dict.has(x.toLowerCase())) return -1;
+      }
+    }
+    if (!fresh || (g.words.length && !crosses)) return -1;
+    return crosses;
+  };
+  // A hint: a strong theme word that fits on the board right now (not rare, not
+  // already played). Prefers words that cross more, then longer words.
+  g.hint = () => {
+    const used = new Set(g.words.flatMap(x => bases(x.w)));
+    let best = null;
+    for (const w of TH.strong) {
+      if (TH.rare.has(w) || used.has(w) || !dict.has(w) || w.length > Math.max(g.R, g.C)) continue;
+      for (let s = 0; s < size(); s++) for (const d of ['A', 'D']) {
+        const x = g.fits(w, s, d);
+        if (x < 0) continue;
+        // ties go to placements nearer the middle of the board
+        const [r, c] = g.rc(s), mid = (d === 'A' ? Math.abs(r - (g.R - 1) / 2) + Math.abs(c + w.length / 2 - g.C / 2) : Math.abs(c - (g.C - 1) / 2) + Math.abs(r + w.length / 2 - g.R / 2));
+        const v = Math.min(x, 2) * 100 + w.length - mid / 100;
+        if (!best || v > best.v) best = { w, s, d, v };
+      }
+    }
+    return best && { w: best.w, sel: best.s, dir: best.d };
   };
 
   // Slide every placed word together (never single words).

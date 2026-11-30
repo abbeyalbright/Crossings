@@ -122,3 +122,30 @@ test('moving against an edge grows the board on that side', () => {
   assert.equal(w.crosses, 1);
   assert.equal(g.shift('R'), 'moved');
 });
+
+test('hint suggests a strong theme word that fits and crosses', () => {
+  const g = createGame(DICT, TH);
+  const h0 = g.hint();
+  assert.ok(h0 && TH.strong.has(h0.w) && h0.w !== 'shell', 'first hint is a non-rare strong word');
+  play(g, 0, 0, 'A', 'sand');
+  const h = g.hint();
+  assert.ok(h, 'there is a hint');
+  assert.notEqual(h.w, 'sand'); assert.notEqual(h.w, 'shell');
+  // following the hint is a legal, crossing move
+  const w = play(g, ...g.rc(h.sel), h.dir, h.w);
+  assert.equal(w.w, h.w); assert.ok(w.crosses >= 1);
+});
+
+test('fits rejects words that touch other letters or form non-words', () => {
+  const g = createGame(DICT, TH);
+  play(g, 0, 0, 'A', 'sand');
+  assert.equal(g.fits('sun', g.at(0, 4), 'A'), -1); // would extend SAND
+  assert.equal(g.fits('sun', g.at(0, 0), 'D'), 1);
+  assert.equal(g.fits('surf', g.at(3, 3), 'A'), -1); // doesn't cross
+});
+
+test('hints cost 10 points each, never below zero', () => {
+  const w = { base: 8, crosses: 0, rare: false };
+  assert.equal(finalScore([w, w], 0, 1).total, 6);
+  assert.equal(finalScore([w], 0, 3).total, 0);
+});
