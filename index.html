@@ -68,7 +68,7 @@ button { font-family:inherit; cursor:pointer; }
 .dot { width:10px; height:10px; border-radius:50%; border:1.5px solid var(--muted); }
 .dot.on { background:var(--ink); border-color:var(--ink); }
 .boardwrap { align-self:center; background:var(--track); border-radius:16px; padding:6px; }
-.board { display:grid; grid-template-columns:repeat(9, var(--cell)); gap:3px; --cell:min(40px, calc((100vw - 56px) / 9)); }
+.board { --n:9; --cols:9; display:grid; grid-template-columns:repeat(var(--cols), var(--cell)); gap:3px; --cell:min(40px, calc((100vw - 32px - 12px - (var(--n) - 1) * 3px) / var(--n))); }
 .cell { width:var(--cell); height:var(--cell); border-radius:7px; border:none; padding:0; background:var(--empty); color:var(--ink); font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:calc(var(--cell) * 0.5); display:flex; align-items:center; justify-content:center; position:relative; }
 .cell.center::after { content:''; width:30%; height:30%; border-radius:50%; background:var(--line); }
 .cell.placed { background:var(--tile); box-shadow:0 1px 0 var(--tileShadow); }
@@ -122,7 +122,7 @@ button { font-family:inherit; cursor:pointer; }
 .hidden { display:none !important; }
 section.app { min-height: calc(100vh - 44px); }
 @media (max-width:420px) { .pill { display:none; } }
-.links { display:flex; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
+.links { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
 .links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
 .streakline { text-align:center; font-size:14px; font-weight:600; color:var(--muted); }
 /* modal */
@@ -178,7 +178,7 @@ html, body, button, select { touch-action:manipulation; }
 #play, #play * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 /* play screen fits one phone screen: the board shrinks to the space left over */
 #play { gap:8px; height:calc(100svh - 44px); min-height:0; }
-#play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100svh - 445px) / 9))); }
+#play .board { --cell:max(20px, min(40px, calc((100vw - 32px - 12px - (var(--n) - 1) * 3px) / var(--n)), calc((100svh - 445px) / var(--n)))); }
 #play .shiftrow .iconbtn { height:36px; }
 #play .shiftrow .finish { min-height:36px; padding:4px 0; }
 #play .preview { position:relative; height:58px; }
@@ -236,14 +236,14 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
     </div>
     <div class="streakline hidden" id="streakLine"></div>
     <template id="helpTpl"><div class="steps">
-      <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Slide the whole board with the arrows.</span></div></div>
+      <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Keep typing and the board grows, or use the arrows to slide it (it grows when it hits an edge, up to 12×12).</span></div></div>
       <div class="step"><div class="n">2</div><div><b>Five words, any length</b><span>A word locks in when you tap another square (or press Enter). Strong theme words score double, related words 1.5×, any other real word 1×. Each crossing adds +5, rare theme words add +15.</span></div></div>
       <div class="step"><div class="n">3</div><div><b>Beat the clock</b><span>3 minutes. Place all five words early and leftover time becomes bonus points.</span></div></div>
     </div></template>
     <div style="flex-grow:1"></div>
     <div class="toast show hidden" id="homeMsg" role="alert"></div>
     <button class="primary" id="startBtn">Start the clock</button>
-    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
+    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button><span aria-hidden="true" class="installSep hidden">·</span><button id="installBtn" class="hidden">Add to home screen</button></div>
   </section>
 
   <!-- PLAY -->
@@ -325,12 +325,14 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
   <defs><g id="puffShape" fill="#F4F0EA"><circle cx="12" cy="17" r="8"></circle><circle cx="20" cy="11" r="9"></circle><circle cx="29" cy="16" r="8"></circle><rect x="10" y="15" width="22" height="10" rx="5"></rect></g></defs>
 </svg>
 
-<script>const BUILD = "11-30 02:34";
+<script>const BUILD = "11-30 15:18";
 // Crossings game rules: board, typing, validation and scoring.
 // No DOM here, so tests can run it in Node (tests/game.test.mjs).
 // The build inlines this file into index.html (it strips the `export` keywords).
 
-const N = 9, TIME = 180, MAX_WORDS = 5;
+// The board starts 9x9 and grows a row or column at a time (up to 12x12) when a
+// word runs off the edge or the player moves the board against an edge.
+const N = 9, MAX_N = 12, TIME = 180, MAX_WORDS = 5;
 const MULT = { strong: 2, related: 1.5, none: 1 };
 const DIRS = { L: [0, -1], R: [0, 1], U: [-1, 0], D: [1, 0] };
 
@@ -369,13 +371,16 @@ function missedWords(TH, played, n = 5) {
 
 function createGame(dict, TH) {
   const g = {
-    grid: Array(N * N).fill(''), owner: Array(N * N).fill(null), words: [],
+    R: N, C: N, grid: Array(N * N).fill(''), owner: Array(N * N).fill(null), words: [],
     sel: null, dir: 'A', typed: [], pending: [], cursorAt: null,
   };
-  const step = () => g.dir === 'A' ? 1 : N;
-  const inLine = (i, j) => g.dir === 'A' ? Math.floor(i / N) === Math.floor(j / N) : true;
-  g.next = i => { const j = i + step(); return j < 0 || j >= N * N || !inLine(i, j) ? -1 : j; };
-  g.prev = i => { const j = i - step(); return j < 0 || j >= N * N || !inLine(i, j) ? -1 : j; };
+  const size = () => g.R * g.C;
+  const step = () => g.dir === 'A' ? 1 : g.C;
+  const inLine = (i, j) => g.dir === 'A' ? Math.floor(i / g.C) === Math.floor(j / g.C) : true;
+  g.next = i => { const j = i + step(); return j < 0 || j >= size() || !inLine(i, j) ? -1 : j; };
+  g.prev = i => { const j = i - step(); return j < 0 || j >= size() || !inLine(i, j) ? -1 : j; };
+  g.rc = i => [Math.floor(i / g.C), i % g.C];
+  g.at = (r, c) => r * g.C + c;
   const pendAt = i => g.pending.find(p => p.i === i);
   const filled = i => g.grid[i] !== '' || !!pendAt(i);
   g.letterAt = i => g.grid[i] || (pendAt(i) || {}).l || '';
@@ -390,8 +395,8 @@ function createGame(dict, TH) {
   };
   // The perpendicular word a new tile would form, if any.
   g.crossWord = i => {
-    const st = g.dir === 'A' ? N : 1;
-    const ok = j => j >= 0 && j < N * N && (st === 1 ? Math.floor(j / N) === Math.floor(i / N) : true);
+    const st = g.dir === 'A' ? g.C : 1;
+    const ok = j => j >= 0 && j < size() && (st === 1 ? Math.floor(j / g.C) === Math.floor(i / g.C) : true);
     let s = i; while (ok(s - st) && g.grid[s - st]) s -= st;
     const cells = []; let j = s;
     while (ok(j) && (g.grid[j] || j === i)) { cells.push(j); j += st; }
@@ -418,7 +423,9 @@ function createGame(dict, TH) {
   };
   g.type = L => {
     g.typed.push(L);
-    const r = g.recompute();
+    let r = g.recompute();
+    // Ran off the edge: grow the board on that side and try again.
+    if (r === 'edge' && g.grow(g.dir === 'A' ? 'R' : 'D')) r = g.recompute();
     if (r !== 'ok') { g.typed.pop(); g.recompute(); }
     return r;
   };
@@ -453,16 +460,33 @@ function createGame(dict, TH) {
   g.canShift = k => {
     const [dr, dc] = DIRS[k];
     if (!g.words.length) return false;
-    return g.grid.every((l, i) => { if (!l) return true; const r = Math.floor(i / N) + dr, c = i % N + dc; return r >= 0 && r < N && c >= 0 && c < N; });
+    return g.grid.every((l, i) => { if (!l) return true; const [r, c] = g.rc(i); return r + dr >= 0 && r + dr < g.R && c + dc >= 0 && c + dc < g.C; });
   };
-  g.shift = k => {
-    if (!g.canShift(k)) return false;
-    const [dr, dc] = DIRS[k], d = dr * N + dc, g2 = Array(N * N).fill(''), o2 = Array(N * N).fill(null);
-    g.grid.forEach((l, i) => { if (l) { g2[i + d] = l; o2[i + d] = g.owner[i]; } });
-    g.grid = g2; g.owner = o2; g.words.forEach(w => { w.cells = w.cells.map(c => c + d); });
-    if (g.sel !== null) { const r = Math.floor(g.sel / N) + dr, c = g.sel % N + dc; g.sel = r >= 0 && r < N && c >= 0 && c < N ? r * N + c : null; }
-    g.clearTyping();
+  g.canGrow = k => (k === 'L' || k === 'R') ? g.C < MAX_N : g.R < MAX_N;
+  // Remap every cell into a new R x C board, offset by (dr, dc).
+  function remap(R2, C2, dr, dc) {
+    const g2 = Array(R2 * C2).fill(''), o2 = Array(R2 * C2).fill(null);
+    const move = i => { const [r, c] = g.rc(i), r2 = r + dr, c2 = c + dc; return r2 >= 0 && r2 < R2 && c2 >= 0 && c2 < C2 ? r2 * C2 + c2 : null; };
+    g.grid.forEach((l, i) => { if (l) { const j = move(i); g2[j] = l; o2[j] = g.owner[i]; } });
+    g.words.forEach(w => { w.cells = w.cells.map(move); });
+    if (g.sel !== null) g.sel = move(g.sel);
+    g.grid = g2; g.owner = o2; g.R = R2; g.C = C2;
+  }
+  // Add a row or column on side k. Keeps what's being typed.
+  g.grow = k => {
+    if (!g.canGrow(k)) return false;
+    if (k === 'L') remap(g.R, g.C + 1, 0, 1);
+    else if (k === 'R') remap(g.R, g.C + 1, 0, 0);
+    else if (k === 'U') remap(g.R + 1, g.C, 1, 0);
+    else remap(g.R + 1, g.C, 0, 0);
+    g.recompute();
     return true;
+  };
+  // Move board: slide if there's room, otherwise grow on that side to make room.
+  g.shift = k => {
+    if (g.canShift(k)) { const [dr, dc] = DIRS[k]; remap(g.R, g.C, dr, dc); g.clearTyping(); return 'moved'; }
+    if (g.words.length && g.grow(k)) { g.clearTyping(); return 'grew'; }
+    return false;
   };
   return g;
 }
@@ -550,9 +574,10 @@ function say(msg) { const s = $('sr'); s.textContent = ''; setTimeout(() => { s.
 function typeLetter(L) {
   if (over) return;
   if (G.sel === null) { toast('Tap a square to start'); return; }
-  const r = G.type(L);
+  const before = G.R * G.C, r = G.type(L);
+  if (r === 'ok' && G.R * G.C !== before) { say('Board grew. Now ' + G.C + ' by ' + G.R); }
   if (r !== 'ok') {
-    toast(r === 'edge' ? 'No room left in that direction' : 'That square is already ' + r + ' — type ' + r + ' to go through it');
+    toast(r === 'edge' ? 'That word is too long for the board' : 'That square is already ' + r + ' — type ' + r + ' to go through it');
     render(); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); return;
   }
   toast(''); render(); sfx('key'); buzz(8);
@@ -583,9 +608,11 @@ function submit(auto) {
 function render() {
   const b = $('board');
   // Build the 81 squares once and update them in place, so the page never collapses and jumps.
-  if (b.children.length !== N * N) {
-    b.innerHTML = '';
-    for (let i = 0; i < N * N; i++) {
+  const total = G.R * G.C;
+  if (b.children.length !== total || b.dataset.cols != G.C) {
+    b.innerHTML = ''; b.dataset.cols = G.C;
+    b.style.setProperty('--n', Math.max(G.R, G.C)); b.style.setProperty('--cols', G.C);
+    for (let i = 0; i < total; i++) {
       const c = document.createElement('button');
       c.addEventListener('mousedown', e => e.preventDefault()); // no focus-scroll on click
       c.addEventListener('click', () => select(i));
@@ -595,7 +622,7 @@ function render() {
   const { grid, owner, words, sel, dir, typed, pending, cursorAt } = G;
   const cw = G.currentWord(), path = new Set();
   if (sel !== null) { let i = sel; while (i !== -1) { path.add(i); i = G.next(i); } }
-  for (let i = 0; i < N * N; i++) {
+  for (let i = 0; i < total; i++) {
     const c = b.children[i], pend = G.pendAt(i);
     c.className = 'cell'; c.textContent = '';
     if (grid[i]) { c.classList.add('placed'); c.textContent = grid[i]; if (words[owner[i]] && words[owner[i]].rare) c.classList.add('rare'); }
@@ -605,10 +632,10 @@ function render() {
     if (typed.length && i === cursorAt) c.classList.add('cursor');
     if (typed.length && i === sel && grid[i]) c.classList.add('through');
     const L = G.letterAt(i);
-    c.setAttribute('aria-label', 'Row ' + (Math.floor(i / N) + 1) + ', column ' + (i % N + 1) + (L ? ', ' + L : ', empty') + (i === sel ? ', selected, ' + (dir === 'A' ? 'across' : 'down') : ''));
+    c.setAttribute('aria-label', 'Row ' + (Math.floor(i / G.C) + 1) + ', column ' + (i % G.C + 1) + (L ? ', ' + L : ', empty') + (i === sel ? ', selected, ' + (dir === 'A' ? 'across' : 'down') : ''));
     if (i === sel) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
   }
-  document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !G.canShift(btn.dataset.shift); });
+  document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !(G.canShift(btn.dataset.shift) || (G.words.length && G.canGrow(btn.dataset.shift))); });
   $('dirA').setAttribute('aria-pressed', dir === 'A'); $('dirD').setAttribute('aria-pressed', dir === 'D');
   $('wordCount').textContent = 'Words ' + words.length + '/' + MAX_WORDS;
   $('dots').innerHTML = Array.from({ length: MAX_WORDS }, (_, k) => '<span class="dot' + (k < words.length ? ' on' : '') + '"></span>').join('');
@@ -655,8 +682,8 @@ document.addEventListener('keydown', e => {
   // Space switches direction. (Tab is left alone so keyboard users can move around the page.)
   else if (e.key === ' ' && (onCell || !(document.activeElement instanceof HTMLButtonElement))) { setDir(G.dir === 'A' ? 'D' : 'A'); e.preventDefault(); }
   else if (G.sel !== null && e.key.startsWith('Arrow')) {
-    const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -N, ArrowDown: N }[e.key], j = G.sel + m;
-    if (j >= 0 && j < N * N && (Math.abs(m) === N || Math.floor(j / N) === Math.floor(G.sel / N))) {
+    const C = G.C, m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -C, ArrowDown: C }[e.key], j = G.sel + m;
+    if (j >= 0 && j < G.R * C && (Math.abs(m) === C || Math.floor(j / C) === Math.floor(G.sel / C))) {
       G.sel = j; G.clearTyping(); render();
       if (onCell) cellEl(j).focus(); // keep keyboard focus on the selected square
     }
@@ -665,8 +692,11 @@ document.addEventListener('keydown', e => {
 });
 function shift(k) {
   if (over) return;
-  if (!G.shift(k)) { toast(G.words.length ? "Can't move further that way" : 'Place a word first'); return; }
-  render(); say('Board moved ' + { L: 'left', R: 'right', U: 'up', D: 'down' }[k]);
+  const r = G.shift(k), side = { L: 'left', R: 'right', U: 'up', D: 'down' }[k];
+  if (!r) { toast(G.words.length ? 'The board is as big as it gets' : 'Place a word first'); return; }
+  render();
+  if (r === 'grew') { toast('Board grew to ' + G.C + '×' + G.R, true); say('Board grew. Now ' + G.C + ' by ' + G.R); }
+  else say('Board moved ' + side);
 }
 document.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => shift(b.dataset.shift)));
 $('dirA').onclick = () => setDir('A'); $('dirD').onclick = () => setDir('D');
@@ -698,7 +728,7 @@ function end() {
   const isBest = total > best; if (isBest) store.set('crossings-best-' + themeKey, String(total));
   const res = { ...sc, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
   res.sub = isBest && total > 0 ? 'New personal best!' : (best ? 'Your best: ' + best : (G.words.length ? 'Nice board!' : 'No words placed this time'));
-  if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, grid: G.grid, owner: G.owner, list: G.words }));
+  if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, R: G.R, C: G.C, grid: G.grid, owner: G.owner, list: G.words }));
   showResults(res, true);
   sfx('end'); buzz(40);
 }
@@ -723,8 +753,8 @@ function showResults(res, fresh) {
   show('results'); drawShare();
 }
 function bbox() {
-  let r0 = N, r1 = -1, c0 = N, c1 = -1;
-  G.grid.forEach((l, i) => { if (l) { const r = Math.floor(i / N), c = i % N; r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); } });
+  let r0 = G.R, r1 = -1, c0 = G.C, c1 = -1;
+  G.grid.forEach((l, i) => { if (l) { const [r, c] = G.rc(i); r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); } });
   return r1 < 0 ? null : { r0, r1, c0, c1 };
 }
 const isRareCell = i => G.words[G.owner[i]] && G.words[G.owner[i]].rare;
@@ -736,14 +766,14 @@ function drawShare() {
   x.fillStyle = '#C9D3DC'; x.font = '500 24px Inter, sans-serif'; x.fillText((R.daily ? '#' + R.day + ' · ' : 'Practice · ') + TH.name + ' · ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), 44, 120);
   x.textAlign = 'right'; x.fillStyle = '#FFFFFF'; x.font = '700 64px "Space Grotesk", sans-serif'; x.fillText(String(R.total), S - 44, 92);
   x.fillStyle = '#C9D3DC'; x.font = '500 22px Inter, sans-serif'; x.fillText(words.length + '/5 words', S - 44, 124); x.textAlign = 'left';
-  const cell = 36, gap = 6, gx = 44, gy = 168;
-  for (let i = 0; i < N * N; i++) {
-    const r = Math.floor(i / N), c = i % N;
+  const span = 9 * 42 - 6, nmax = Math.max(G.R, G.C), gap = nmax > 9 ? 4 : 6, cell = (span - (nmax - 1) * gap) / nmax, gx = 44, gy = 168;
+  for (let i = 0; i < G.R * G.C; i++) {
+    const [r, c] = G.rc(i);
     x.fillStyle = G.grid[i] ? (isRareCell(i) ? '#8FB3F2' : '#F28A4B') : '#2A3644';
-    roundRect(x, gx + c * (cell + gap), gy + r * (cell + gap), cell, cell, 7); x.fill();
+    roundRect(x, gx + c * (cell + gap), gy + r * (cell + gap), cell, cell, cell / 5); x.fill();
   }
   x.fillStyle = '#C9D3DC'; x.font = '500 20px Inter, sans-serif';
-  const legendX = gx + 9 * (cell + gap) + 18;
+  const legendX = gx + span + 24;
   const rareCount = words.filter(w => w.rare).length, crosses = words.reduce((a, w) => a + w.crosses, 0);
   [['#F28A4B', words.length + ' words'], ['#8FB3F2', rareCount + ' rare'], [null, crosses + ' crossings']].forEach(([col, t], k) => {
     const yy = gy + 250 + k * 40;
@@ -760,7 +790,7 @@ let shareCanvas = null;
 const GAME_URL = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://abbeyalbright.github.io/Crossings/';
 function resultText() {
   const bb = bbox(), rows = [];
-  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = r * N + c; s += G.grid[i] ? (isRareCell(i) ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
+  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = G.at(r, c); s += G.grid[i] ? (isRareCell(i) ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
   const R = window.__result, st = stats().streak;
   return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + G.words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (st > 1 && R.daily ? ' · 🔥' + st : '') + '\n\n' + rows.join('\n');
 }
@@ -798,7 +828,7 @@ $('quitBtn').onclick = () => {
 $('finishBtn').onclick = () => end();
 $('viewBtn').onclick = () => {
   const d = todayResult(); if (!d) return;
-  setTheme(d.theme); G = createGame(DICT, TH); G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
+  setTheme(d.theme); G = createGame(DICT, TH); G.R = d.R || N; G.C = d.C || N; G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
   showResults(d.res);
 };
 
@@ -948,6 +978,24 @@ if (/[?&]debug/.test(location.search)) {
   };
   upd(); setInterval(upd, 250);
 }
+
+// ---------- add to home screen ----------
+// Android Chrome gives us an install prompt; iPhone needs instructions (Share → Add to Home Screen).
+let installEvt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function showInstall(on) { $('installBtn').classList.toggle('hidden', !on); document.querySelector('.installSep').classList.toggle('hidden', !on); }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(true); });
+window.addEventListener('appinstalled', () => { installEvt = null; showInstall(false); });
+if (!standalone() && location.protocol === 'https:') showInstall(true);
+$('installBtn').onclick = async () => {
+  if (installEvt) { installEvt.prompt(); const c = await installEvt.userChoice; installEvt = null; if (c.outcome === 'accepted') showInstall(false); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  openModal('Add to home screen', (ios
+    ? '<ol class="rules" style="font-size:15px; color:var(--ink)"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol>'
+    : '<ol class="rules" style="font-size:15px; color:var(--ink)"><li>Open your browser menu (<b>⋮</b> in Chrome).</li><li>Tap <b>Add to home screen</b> or <b>Install app</b>.</li></ol>') +
+    '<p class="note" style="text-align:left; margin:0">Crossings then opens full screen like an app and works offline.</p><button class="primary" id="instGo">Got it</button>');
+  $('instGo').onclick = closeModal;
+};
 </script>
 </body>
 </html>

@@ -2,7 +2,9 @@
 // No DOM here, so tests can run it in Node (tests/game.test.mjs).
 // The build inlines this file into index.html (it strips the `export` keywords).
 
-export const N = 9, TIME = 180, MAX_WORDS = 5;
+// The board starts 9x9 and grows a row or column at a time (up to 12x12) when a
+// word runs off the edge or the player moves the board against an edge.
+export const N = 9, MAX_N = 12, TIME = 180, MAX_WORDS = 5;
 export const MULT = { strong: 2, related: 1.5, none: 1 };
 export const DIRS = { L: [0, -1], R: [0, 1], U: [-1, 0], D: [1, 0] };
 
@@ -41,13 +43,16 @@ export function missedWords(TH, played, n = 5) {
 
 export function createGame(dict, TH) {
   const g = {
-    grid: Array(N * N).fill(''), owner: Array(N * N).fill(null), words: [],
+    R: N, C: N, grid: Array(N * N).fill(''), owner: Array(N * N).fill(null), words: [],
     sel: null, dir: 'A', typed: [], pending: [], cursorAt: null,
   };
-  const step = () => g.dir === 'A' ? 1 : N;
-  const inLine = (i, j) => g.dir === 'A' ? Math.floor(i / N) === Math.floor(j / N) : true;
-  g.next = i => { const j = i + step(); return j < 0 || j >= N * N || !inLine(i, j) ? -1 : j; };
-  g.prev = i => { const j = i - step(); return j < 0 || j >= N * N || !inLine(i, j) ? -1 : j; };
+  const size = () => g.R * g.C;
+  const step = () => g.dir === 'A' ? 1 : g.C;
+  const inLine = (i, j) => g.dir === 'A' ? Math.floor(i / g.C) === Math.floor(j / g.C) : true;
+  g.next = i => { const j = i + step(); return j < 0 || j >= size() || !inLine(i, j) ? -1 : j; };
+  g.prev = i => { const j = i - step(); return j < 0 || j >= size() || !inLine(i, j) ? -1 : j; };
+  g.rc = i => [Math.floor(i / g.C), i % g.C];
+  g.at = (r, c) => r * g.C + c;
   const pendAt = i => g.pending.find(p => p.i === i);
   const filled = i => g.grid[i] !== '' || !!pendAt(i);
   g.letterAt = i => g.grid[i] || (pendAt(i) || {}).l || '';
@@ -62,8 +67,8 @@ export function createGame(dict, TH) {
   };
   // The perpendicular word a new tile would form, if any.
   g.crossWord = i => {
-    const st = g.dir === 'A' ? N : 1;
-    const ok = j => j >= 0 && j < N * N && (st === 1 ? Math.floor(j / N) === Math.floor(i / N) : true);
+    const st = g.dir === 'A' ? g.C : 1;
+    const ok = j => j >= 0 && j < size() && (st === 1 ? Math.floor(j / g.C) === Math.floor(i / g.C) : true);
     let s = i; while (ok(s - st) && g.grid[s - st]) s -= st;
     const cells = []; let j = s;
     while (ok(j) && (g.grid[j] || j === i)) { cells.push(j); j += st; }
@@ -90,7 +95,9 @@ export function createGame(dict, TH) {
   };
   g.type = L => {
     g.typed.push(L);
-    const r = g.recompute();
+    let r = g.recompute();
+    // Ran off the edge: grow the board on that side and try again.
+    if (r === 'edge' && g.grow(g.dir === 'A' ? 'R' : 'D')) r = g.recompute();
     if (r !== 'ok') { g.typed.pop(); g.recompute(); }
     return r;
   };
@@ -125,16 +132,33 @@ export function createGame(dict, TH) {
   g.canShift = k => {
     const [dr, dc] = DIRS[k];
     if (!g.words.length) return false;
-    return g.grid.every((l, i) => { if (!l) return true; const r = Math.floor(i / N) + dr, c = i % N + dc; return r >= 0 && r < N && c >= 0 && c < N; });
+    return g.grid.every((l, i) => { if (!l) return true; const [r, c] = g.rc(i); return r + dr >= 0 && r + dr < g.R && c + dc >= 0 && c + dc < g.C; });
   };
-  g.shift = k => {
-    if (!g.canShift(k)) return false;
-    const [dr, dc] = DIRS[k], d = dr * N + dc, g2 = Array(N * N).fill(''), o2 = Array(N * N).fill(null);
-    g.grid.forEach((l, i) => { if (l) { g2[i + d] = l; o2[i + d] = g.owner[i]; } });
-    g.grid = g2; g.owner = o2; g.words.forEach(w => { w.cells = w.cells.map(c => c + d); });
-    if (g.sel !== null) { const r = Math.floor(g.sel / N) + dr, c = g.sel % N + dc; g.sel = r >= 0 && r < N && c >= 0 && c < N ? r * N + c : null; }
-    g.clearTyping();
+  g.canGrow = k => (k === 'L' || k === 'R') ? g.C < MAX_N : g.R < MAX_N;
+  // Remap every cell into a new R x C board, offset by (dr, dc).
+  function remap(R2, C2, dr, dc) {
+    const g2 = Array(R2 * C2).fill(''), o2 = Array(R2 * C2).fill(null);
+    const move = i => { const [r, c] = g.rc(i), r2 = r + dr, c2 = c + dc; return r2 >= 0 && r2 < R2 && c2 >= 0 && c2 < C2 ? r2 * C2 + c2 : null; };
+    g.grid.forEach((l, i) => { if (l) { const j = move(i); g2[j] = l; o2[j] = g.owner[i]; } });
+    g.words.forEach(w => { w.cells = w.cells.map(move); });
+    if (g.sel !== null) g.sel = move(g.sel);
+    g.grid = g2; g.owner = o2; g.R = R2; g.C = C2;
+  }
+  // Add a row or column on side k. Keeps what's being typed.
+  g.grow = k => {
+    if (!g.canGrow(k)) return false;
+    if (k === 'L') remap(g.R, g.C + 1, 0, 1);
+    else if (k === 'R') remap(g.R, g.C + 1, 0, 0);
+    else if (k === 'U') remap(g.R + 1, g.C, 1, 0);
+    else remap(g.R + 1, g.C, 0, 0);
+    g.recompute();
     return true;
+  };
+  // Move board: slide if there's room, otherwise grow on that side to make room.
+  g.shift = k => {
+    if (g.canShift(k)) { const [dr, dc] = DIRS[k]; remap(g.R, g.C, dr, dc); g.clearTyping(); return 'moved'; }
+    if (g.words.length && g.grow(k)) { g.clearTyping(); return 'grew'; }
+    return false;
   };
   return g;
 }

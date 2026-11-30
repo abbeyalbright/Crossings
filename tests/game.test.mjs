@@ -60,10 +60,11 @@ test('rejects non-words, repeats, and accidental non-words', () => {
   assert.ok(r.err, 'should reject: ' + JSON.stringify(r));
 });
 
-test('hitting the edge is reported', () => {
+test('hitting the 12-square limit is reported', () => {
   const g = createGame(DICT, TH);
   g.sel = at(0, N - 2); g.setDir('A');
-  assert.equal(g.type('S'), 'ok'); assert.equal(g.type('U'), 'ok'); assert.equal(g.type('N'), 'edge');
+  for (const L of 'SUNSU') assert.equal(g.type(L), 'ok'); // grows from 9 to 12 columns
+  assert.equal(g.C, 12); assert.equal(g.type('N'), 'edge');
 });
 
 test('board shifts as a whole and stops at the edge', () => {
@@ -93,4 +94,31 @@ test('every theme word is in the built dictionary', async () => {
   const themes = JSON.parse(readFileSync('data/themes.json', 'utf8'));
   const missing = Object.entries(themes).flatMap(([k, t]) => [...t.strong, ...t.related, ...t.rare].filter(w => !dict.has(w)).map(w => k + ':' + w));
   assert.deepEqual(missing, []);
+});
+
+test('typing past the edge grows the board (up to 12)', () => {
+  const D = new Set(['interstate', 'encyclopedia', 'encyclopedias']);
+  const g = createGame(D, TH);
+  g.sel = g.at(0, 0); g.setDir('A');
+  for (const L of 'INTERSTATE') assert.equal(g.type(L), 'ok');
+  assert.equal(g.C, 10); assert.equal(g.R, 9);
+  assert.equal(g.commit().w, 'interstate');
+  assert.equal(g.grid[g.at(0, 9)], 'E');
+  const g2 = createGame(D, TH);
+  g2.sel = g2.at(0, 0); g2.setDir('D');
+  for (const L of 'ENCYCLOPEDIA') assert.equal(g2.type(L), 'ok');
+  assert.equal(g2.R, 12);
+  assert.equal(g2.type('S'), 'edge'); // max size reached
+});
+
+test('moving against an edge grows the board on that side', () => {
+  const g = createGame(DICT, TH);
+  play(g, 0, 0, 'A', 'sand');
+  assert.equal(g.shift('L'), 'grew');
+  assert.equal(g.C, 10); assert.equal(g.grid[g.at(0, 1)], 'S');
+  assert.deepEqual(g.words[0].cells, [1, 2, 3, 4].map(c => g.at(0, c)));
+  // crossing still works after the re-index
+  const w = play(g, 0, 1, 'D', 'sun');
+  assert.equal(w.crosses, 1);
+  assert.equal(g.shift('R'), 'moved');
 });

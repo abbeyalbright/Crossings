@@ -81,9 +81,10 @@ function say(msg) { const s = $('sr'); s.textContent = ''; setTimeout(() => { s.
 function typeLetter(L) {
   if (over) return;
   if (G.sel === null) { toast('Tap a square to start'); return; }
-  const r = G.type(L);
+  const before = G.R * G.C, r = G.type(L);
+  if (r === 'ok' && G.R * G.C !== before) { say('Board grew. Now ' + G.C + ' by ' + G.R); }
   if (r !== 'ok') {
-    toast(r === 'edge' ? 'No room left in that direction' : 'That square is already ' + r + ' — type ' + r + ' to go through it');
+    toast(r === 'edge' ? 'That word is too long for the board' : 'That square is already ' + r + ' — type ' + r + ' to go through it');
     render(); shakeBoard(); sfx('bad'); buzz([20, 40, 20]); return;
   }
   toast(''); render(); sfx('key'); buzz(8);
@@ -114,9 +115,11 @@ function submit(auto) {
 function render() {
   const b = $('board');
   // Build the 81 squares once and update them in place, so the page never collapses and jumps.
-  if (b.children.length !== N * N) {
-    b.innerHTML = '';
-    for (let i = 0; i < N * N; i++) {
+  const total = G.R * G.C;
+  if (b.children.length !== total || b.dataset.cols != G.C) {
+    b.innerHTML = ''; b.dataset.cols = G.C;
+    b.style.setProperty('--n', Math.max(G.R, G.C)); b.style.setProperty('--cols', G.C);
+    for (let i = 0; i < total; i++) {
       const c = document.createElement('button');
       c.addEventListener('mousedown', e => e.preventDefault()); // no focus-scroll on click
       c.addEventListener('click', () => select(i));
@@ -126,7 +129,7 @@ function render() {
   const { grid, owner, words, sel, dir, typed, pending, cursorAt } = G;
   const cw = G.currentWord(), path = new Set();
   if (sel !== null) { let i = sel; while (i !== -1) { path.add(i); i = G.next(i); } }
-  for (let i = 0; i < N * N; i++) {
+  for (let i = 0; i < total; i++) {
     const c = b.children[i], pend = G.pendAt(i);
     c.className = 'cell'; c.textContent = '';
     if (grid[i]) { c.classList.add('placed'); c.textContent = grid[i]; if (words[owner[i]] && words[owner[i]].rare) c.classList.add('rare'); }
@@ -136,10 +139,10 @@ function render() {
     if (typed.length && i === cursorAt) c.classList.add('cursor');
     if (typed.length && i === sel && grid[i]) c.classList.add('through');
     const L = G.letterAt(i);
-    c.setAttribute('aria-label', 'Row ' + (Math.floor(i / N) + 1) + ', column ' + (i % N + 1) + (L ? ', ' + L : ', empty') + (i === sel ? ', selected, ' + (dir === 'A' ? 'across' : 'down') : ''));
+    c.setAttribute('aria-label', 'Row ' + (Math.floor(i / G.C) + 1) + ', column ' + (i % G.C + 1) + (L ? ', ' + L : ', empty') + (i === sel ? ', selected, ' + (dir === 'A' ? 'across' : 'down') : ''));
     if (i === sel) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
   }
-  document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !G.canShift(btn.dataset.shift); });
+  document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !(G.canShift(btn.dataset.shift) || (G.words.length && G.canGrow(btn.dataset.shift))); });
   $('dirA').setAttribute('aria-pressed', dir === 'A'); $('dirD').setAttribute('aria-pressed', dir === 'D');
   $('wordCount').textContent = 'Words ' + words.length + '/' + MAX_WORDS;
   $('dots').innerHTML = Array.from({ length: MAX_WORDS }, (_, k) => '<span class="dot' + (k < words.length ? ' on' : '') + '"></span>').join('');
@@ -186,8 +189,8 @@ document.addEventListener('keydown', e => {
   // Space switches direction. (Tab is left alone so keyboard users can move around the page.)
   else if (e.key === ' ' && (onCell || !(document.activeElement instanceof HTMLButtonElement))) { setDir(G.dir === 'A' ? 'D' : 'A'); e.preventDefault(); }
   else if (G.sel !== null && e.key.startsWith('Arrow')) {
-    const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -N, ArrowDown: N }[e.key], j = G.sel + m;
-    if (j >= 0 && j < N * N && (Math.abs(m) === N || Math.floor(j / N) === Math.floor(G.sel / N))) {
+    const C = G.C, m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -C, ArrowDown: C }[e.key], j = G.sel + m;
+    if (j >= 0 && j < G.R * C && (Math.abs(m) === C || Math.floor(j / C) === Math.floor(G.sel / C))) {
       G.sel = j; G.clearTyping(); render();
       if (onCell) cellEl(j).focus(); // keep keyboard focus on the selected square
     }
@@ -196,8 +199,11 @@ document.addEventListener('keydown', e => {
 });
 function shift(k) {
   if (over) return;
-  if (!G.shift(k)) { toast(G.words.length ? "Can't move further that way" : 'Place a word first'); return; }
-  render(); say('Board moved ' + { L: 'left', R: 'right', U: 'up', D: 'down' }[k]);
+  const r = G.shift(k), side = { L: 'left', R: 'right', U: 'up', D: 'down' }[k];
+  if (!r) { toast(G.words.length ? 'The board is as big as it gets' : 'Place a word first'); return; }
+  render();
+  if (r === 'grew') { toast('Board grew to ' + G.C + '×' + G.R, true); say('Board grew. Now ' + G.C + ' by ' + G.R); }
+  else say('Board moved ' + side);
 }
 document.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => shift(b.dataset.shift)));
 $('dirA').onclick = () => setDir('A'); $('dirD').onclick = () => setDir('D');
@@ -229,7 +235,7 @@ function end() {
   const isBest = total > best; if (isBest) store.set('crossings-best-' + themeKey, String(total));
   const res = { ...sc, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
   res.sub = isBest && total > 0 ? 'New personal best!' : (best ? 'Your best: ' + best : (G.words.length ? 'Nice board!' : 'No words placed this time'));
-  if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, grid: G.grid, owner: G.owner, list: G.words }));
+  if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, R: G.R, C: G.C, grid: G.grid, owner: G.owner, list: G.words }));
   showResults(res, true);
   sfx('end'); buzz(40);
 }
@@ -254,8 +260,8 @@ function showResults(res, fresh) {
   show('results'); drawShare();
 }
 function bbox() {
-  let r0 = N, r1 = -1, c0 = N, c1 = -1;
-  G.grid.forEach((l, i) => { if (l) { const r = Math.floor(i / N), c = i % N; r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); } });
+  let r0 = G.R, r1 = -1, c0 = G.C, c1 = -1;
+  G.grid.forEach((l, i) => { if (l) { const [r, c] = G.rc(i); r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); } });
   return r1 < 0 ? null : { r0, r1, c0, c1 };
 }
 const isRareCell = i => G.words[G.owner[i]] && G.words[G.owner[i]].rare;
@@ -267,14 +273,14 @@ function drawShare() {
   x.fillStyle = '#C9D3DC'; x.font = '500 24px Inter, sans-serif'; x.fillText((R.daily ? '#' + R.day + ' · ' : 'Practice · ') + TH.name + ' · ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), 44, 120);
   x.textAlign = 'right'; x.fillStyle = '#FFFFFF'; x.font = '700 64px "Space Grotesk", sans-serif'; x.fillText(String(R.total), S - 44, 92);
   x.fillStyle = '#C9D3DC'; x.font = '500 22px Inter, sans-serif'; x.fillText(words.length + '/5 words', S - 44, 124); x.textAlign = 'left';
-  const cell = 36, gap = 6, gx = 44, gy = 168;
-  for (let i = 0; i < N * N; i++) {
-    const r = Math.floor(i / N), c = i % N;
+  const span = 9 * 42 - 6, nmax = Math.max(G.R, G.C), gap = nmax > 9 ? 4 : 6, cell = (span - (nmax - 1) * gap) / nmax, gx = 44, gy = 168;
+  for (let i = 0; i < G.R * G.C; i++) {
+    const [r, c] = G.rc(i);
     x.fillStyle = G.grid[i] ? (isRareCell(i) ? '#8FB3F2' : '#F28A4B') : '#2A3644';
-    roundRect(x, gx + c * (cell + gap), gy + r * (cell + gap), cell, cell, 7); x.fill();
+    roundRect(x, gx + c * (cell + gap), gy + r * (cell + gap), cell, cell, cell / 5); x.fill();
   }
   x.fillStyle = '#C9D3DC'; x.font = '500 20px Inter, sans-serif';
-  const legendX = gx + 9 * (cell + gap) + 18;
+  const legendX = gx + span + 24;
   const rareCount = words.filter(w => w.rare).length, crosses = words.reduce((a, w) => a + w.crosses, 0);
   [['#F28A4B', words.length + ' words'], ['#8FB3F2', rareCount + ' rare'], [null, crosses + ' crossings']].forEach(([col, t], k) => {
     const yy = gy + 250 + k * 40;
@@ -291,7 +297,7 @@ let shareCanvas = null;
 const GAME_URL = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://abbeyalbright.github.io/Crossings/';
 function resultText() {
   const bb = bbox(), rows = [];
-  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = r * N + c; s += G.grid[i] ? (isRareCell(i) ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
+  if (bb) for (let r = bb.r0; r <= bb.r1; r++) { let s = ''; for (let c = bb.c0; c <= bb.c1; c++) { const i = G.at(r, c); s += G.grid[i] ? (isRareCell(i) ? '🟦' : '🟧') : '⬛'; } rows.push(s); }
   const R = window.__result, st = stats().streak;
   return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + G.words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (st > 1 && R.daily ? ' · 🔥' + st : '') + '\n\n' + rows.join('\n');
 }
@@ -329,7 +335,7 @@ $('quitBtn').onclick = () => {
 $('finishBtn').onclick = () => end();
 $('viewBtn').onclick = () => {
   const d = todayResult(); if (!d) return;
-  setTheme(d.theme); G = createGame(DICT, TH); G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
+  setTheme(d.theme); G = createGame(DICT, TH); G.R = d.R || N; G.C = d.C || N; G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
   showResults(d.res);
 };
 
@@ -479,3 +485,21 @@ if (/[?&]debug/.test(location.search)) {
   };
   upd(); setInterval(upd, 250);
 }
+
+// ---------- add to home screen ----------
+// Android Chrome gives us an install prompt; iPhone needs instructions (Share → Add to Home Screen).
+let installEvt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function showInstall(on) { $('installBtn').classList.toggle('hidden', !on); document.querySelector('.installSep').classList.toggle('hidden', !on); }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(true); });
+window.addEventListener('appinstalled', () => { installEvt = null; showInstall(false); });
+if (!standalone() && location.protocol === 'https:') showInstall(true);
+$('installBtn').onclick = async () => {
+  if (installEvt) { installEvt.prompt(); const c = await installEvt.userChoice; installEvt = null; if (c.outcome === 'accepted') showInstall(false); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  openModal('Add to home screen', (ios
+    ? '<ol class="rules" style="font-size:15px; color:var(--ink)"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol>'
+    : '<ol class="rules" style="font-size:15px; color:var(--ink)"><li>Open your browser menu (<b>⋮</b> in Chrome).</li><li>Tap <b>Add to home screen</b> or <b>Install app</b>.</li></ol>') +
+    '<p class="note" style="text-align:left; margin:0">Crossings then opens full screen like an app and works offline.</p><button class="primary" id="instGo">Got it</button>');
+  $('instGo').onclick = closeModal;
+};

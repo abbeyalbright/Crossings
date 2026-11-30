@@ -44,7 +44,7 @@ button { font-family:inherit; cursor:pointer; }
 .dot { width:10px; height:10px; border-radius:50%; border:1.5px solid var(--muted); }
 .dot.on { background:var(--ink); border-color:var(--ink); }
 .boardwrap { align-self:center; background:var(--track); border-radius:16px; padding:6px; }
-.board { display:grid; grid-template-columns:repeat(9, var(--cell)); gap:3px; --cell:min(40px, calc((100vw - 56px) / 9)); }
+.board { --n:9; --cols:9; display:grid; grid-template-columns:repeat(var(--cols), var(--cell)); gap:3px; --cell:min(40px, calc((100vw - 32px - 12px - (var(--n) - 1) * 3px) / var(--n))); }
 .cell { width:var(--cell); height:var(--cell); border-radius:7px; border:none; padding:0; background:var(--empty); color:var(--ink); font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:calc(var(--cell) * 0.5); display:flex; align-items:center; justify-content:center; position:relative; }
 .cell.center::after { content:''; width:30%; height:30%; border-radius:50%; background:var(--line); }
 .cell.placed { background:var(--tile); box-shadow:0 1px 0 var(--tileShadow); }
@@ -98,7 +98,7 @@ button { font-family:inherit; cursor:pointer; }
 .hidden { display:none !important; }
 section.app { min-height: calc(100vh - 44px); }
 @media (max-width:420px) { .pill { display:none; } }
-.links { display:flex; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
+.links { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
 .links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
 .streakline { text-align:center; font-size:14px; font-weight:600; color:var(--muted); }
 /* modal */
@@ -154,7 +154,7 @@ html, body, button, select { touch-action:manipulation; }
 #play, #play * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 /* play screen fits one phone screen: the board shrinks to the space left over */
 #play { gap:8px; height:calc(100svh - 44px); min-height:0; }
-#play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100svh - 445px) / 9))); }
+#play .board { --cell:max(20px, min(40px, calc((100vw - 32px - 12px - (var(--n) - 1) * 3px) / var(--n)), calc((100svh - 445px) / var(--n)))); }
 #play .shiftrow .iconbtn { height:36px; }
 #play .shiftrow .finish { min-height:36px; padding:4px 0; }
 #play .preview { position:relative; height:58px; }

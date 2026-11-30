@@ -29,19 +29,20 @@ This folder started as a playable prototype built in a Claude chat. It is plain 
 - First visit opens "How to play" automatically; it's also behind the ? button and a link at the bottom of home. "About" holds the Pocket Lint "Made by" card, credits, and Sound/Vibration toggles (saved in `crossings-prefs`).
 - Results page shows "Words you could have played": up to 2 rare + 3 long strong theme words the player missed.
 - Accessibility: focus moves to each screen's heading, popups trap focus and make the page behind inert, screen-reader announcements for direction, board moves and time left, visible focus rings, pinch-zoom allowed.
+- "Add to home screen" link on home (https only, hidden once installed): uses Chrome's install prompt when offered, otherwise shows iPhone/Android instructions.
 - Stats (bar-chart button): played, current streak, best streak, top score, and the last 14 days, all computed from the saved `crossings-day-*` results. Home shows "🔥 N-day streak" once the streak is 2+.
 - Sharing: "Share" opens the device's share sheet with the PNG (Web Share API with files). Where that isn't supported (most desktop browsers) it downloads the PNG instead. "Copy results text" copies the emoji grid + link. The share image has a small "pocket lint games" credit.
 - Game feel: letters pop in as you type, locked-in words bounce tile by tile, invalid moves shake the board, the final score counts up. Short synthesized sounds (Web Audio, no files) and vibration on supported phones. All motion is turned off for `prefers-reduced-motion`.
 
 ## Game rules (current, agreed)
 
-- 9×9 board. The first word can go anywhere (no center-square rule).
+- Board starts **9×9** and **grows** a row/column at a time up to **12×12**: when typing runs off the right/bottom edge, or when a Move board arrow is pressed and the words already touch that edge (the board grows on that side). Theme words can be up to 12 letters. The first word can go anywhere (no center-square rule).
 - Every word after the first must **cross** (share a letter with) a word already on the board.
 - Max **5 words**, any length. **3:00** timer.
 - Input: tap a square to select it; tap the same square again (or use Across/Down) to change direction; type with the on-screen keyboard or a physical keyboard (Enter = play, Backspace = delete, Space = switch direction; Tab is left alone for keyboard navigation, arrows = move selection).
 - **Typing through letters:** when the word runs through a letter already on the board, the player must type that letter to pass it. Typing a different letter is rejected with a message. Existing letters that directly touch the end of the word are still included automatically (adjacent tiles always form one word).
 - **Locking in:** a word locks in when the player taps another square (if the word is valid) or presses Enter. No timer-based auto-submit — Abbey tried it and didn't want it.
-- **Move board:** arrow buttons slide *all* placed words together (never single words) so players can make room. Disabled when a tile would leave the board.
+- **Move board:** arrow buttons slide *all* placed words together (never single words) so players can make room; at an edge they grow the board instead. Disabled only at 12 on that axis.
 - Validation: real word (in `words.txt`), at least 2 letters, not already played, must cross after the first word, and any perpendicular word accidentally formed by new tiles must also be real.
 
 ## Scoring

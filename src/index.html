@@ -61,14 +61,14 @@
     </div>
     <div class="streakline hidden" id="streakLine"></div>
     <template id="helpTpl"><div class="steps">
-      <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Slide the whole board with the arrows.</span></div></div>
+      <div class="step"><div class="n">1</div><div><b>Type words that fit the theme</b><span>Tap any square, pick across or down, and type. If your word runs through a letter already on the board, type that letter too. After your first word, every word has to cross one already on the board. Out of room? Keep typing and the board grows, or use the arrows to slide it (it grows when it hits an edge, up to 12×12).</span></div></div>
       <div class="step"><div class="n">2</div><div><b>Five words, any length</b><span>A word locks in when you tap another square (or press Enter). Strong theme words score double, related words 1.5×, any other real word 1×. Each crossing adds +5, rare theme words add +15.</span></div></div>
       <div class="step"><div class="n">3</div><div><b>Beat the clock</b><span>3 minutes. Place all five words early and leftover time becomes bonus points.</span></div></div>
     </div></template>
     <div style="flex-grow:1"></div>
     <div class="toast show hidden" id="homeMsg" role="alert"></div>
     <button class="primary" id="startBtn">Start the clock</button>
-    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
+    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button><span aria-hidden="true" class="installSep hidden">·</span><button id="installBtn" class="hidden">Add to home screen</button></div>
   </section>
 
   <!-- PLAY -->
