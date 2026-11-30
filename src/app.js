@@ -462,3 +462,20 @@ function countUp(el, to) {
 })();
 refreshHome();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ---------- debug readout: add ?debug to the URL ----------
+// Shows the build, screen size, zoom and page width, to diagnose layout problems on phones.
+if (/[?&]debug/.test(location.search)) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#000c;color:#0f0;font:11px/1.3 monospace;padding:3px 5px;pointer-events:none;white-space:pre';
+  document.body.appendChild(d);
+  const upd = () => {
+    const vv = window.visualViewport || {}, de = document.documentElement, cell = $('board').firstChild;
+    d.textContent = 'build ' + BUILD + '  dpr ' + devicePixelRatio +
+      '\ninner ' + innerWidth + 'x' + innerHeight + '  client ' + de.clientWidth + 'x' + de.clientHeight +
+      '\nscroll ' + de.scrollWidth + 'x' + de.scrollHeight + '  zoom ' + (vv.scale ? vv.scale.toFixed(3) : '?') +
+      '\nvv ' + Math.round(vv.width) + 'x' + Math.round(vv.height) + '  cell ' + (cell ? Math.round(cell.getBoundingClientRect().width) : '-') +
+      '  font ' + getComputedStyle(document.body).fontSize;
+  };
+  upd(); setInterval(upd, 250);
+}

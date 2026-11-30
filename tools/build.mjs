@@ -30,7 +30,8 @@ const badDays = Object.entries(schedule.days).filter(([, k]) => !themes[k]);
 if (badDays.length) { console.error('error: schedule.json uses unknown themes: ' + badDays.map(d => d.join('=')).join(', ')); process.exit(1); }
 console.log(`schedule runs through ${Object.keys(schedule.days).sort().pop()} (then falls back to rotating themes)`);
 
-const js = read('src/game.js').replace(/^export /gm, '') + '\n' + read('src/app.js')
+const BUILD = new Date().toISOString().slice(5, 16).replace('T', ' ');
+const js = `const BUILD = "${BUILD}";\n` + read('src/game.js').replace(/^export /gm, '') + '\n' + read('src/app.js')
   .replace('__THEMES__', () => JSON.stringify(themes))
   .replace('__SCHEDULE__', () => JSON.stringify(schedule.days));
 if (js.includes('</script')) { console.error('error: script contains </script'); process.exit(1); }
