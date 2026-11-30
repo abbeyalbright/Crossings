@@ -171,7 +171,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
    them shrink to fit their content, so the whole screen changed width as you typed.
    Make them always fill the column. */
 .app > section.app { width:100%; margin:0; align-self:stretch; }
-.installcard { flex-direction:row; align-items:center; gap:12px; }
+.installcard { flex-direction:row; align-items:center; gap:12px; padding-top:10px; padding-bottom:10px; }
 .installcard b { display:block; font-size:15px; margin-bottom:2px; }
 .installcard span { font-size:13px; color:var(--muted); line-height:1.35; }
 .installcard .secondary { min-height:44px; flex:none; }
@@ -192,6 +192,11 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
 .sharebtns .secondary { min-height:40px; padding:8px; font-size:14px; }
 #results #againBtn { min-height:48px; }
 @media (max-height:700px) {
+  #home { gap:10px; }
+  #home .hero { padding:16px 18px; gap:8px; }
+  #home .hero h1 { font-size:34px; }
+  #home .card { padding:12px 14px; }
+  #home #doneCard { gap:6px; }
   #results { gap:8px; }
   #results .score .big { font-size:40px; }
   #results #shareNote { display:none; }
