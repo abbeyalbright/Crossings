@@ -120,19 +120,20 @@
       <div class="eyebrow" id="rTheme">At the Beach</div>
       <div class="big" id="rScore">0</div>
       <div style="font-size:14px; color:var(--muted)" id="rSub"></div>
+      <div class="brkline" id="rBreak"></div>
     </div>
     <div class="card" id="rWords"></div>
-    <div class="card" id="rBreak"></div>
     <div class="card hidden" id="rHints"></div>
-    <div class="card" style="align-items:stretch">
-      <div class="brand" style="font-size:16px">Share your board</div>
-      <img class="shareimg" id="shareImg" alt="Your board's shape and score">
-      <button class="primary" id="shareBtn">Share</button>
-      <button class="secondary" id="copyBtn">Copy results text</button>
-      <div class="note" id="shareNote">No spoilers: the image only shows your board's shape.</div>
+    <div class="sharerow">
+      <img class="sharethumb" id="shareImg" alt="Your board's shape and score">
+      <div class="sharebtns">
+        <button class="primary" id="shareBtn">Share</button>
+        <button class="secondary" id="copyBtn">Copy results text</button>
+      </div>
     </div>
-    <button class="primary" id="againBtn">Play again</button>
-    <p class="note">Prototype: rarity comes from a hand-picked list, not real player data yet.</p>
+    <div class="note" id="shareNote">No spoilers: the image only shows your board's shape.</div>
+    <div style="flex-grow:1"></div>
+    <button class="secondary" id="againBtn">Play again</button>
   </section>
 </div>
 

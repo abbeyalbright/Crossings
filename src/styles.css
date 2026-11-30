@@ -177,3 +177,26 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
 .installcard b { display:block; font-size:15px; margin-bottom:2px; }
 .installcard span { font-size:13px; color:var(--muted); line-height:1.35; }
 .installcard .secondary { min-height:44px; flex:none; }
+/* results: compact so the whole page fits a phone screen */
+#results { gap:10px; min-height:calc(100svh - 44px); }
+#results .score .big { font-size:52px; }
+.brkline { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 8px; font-size:13px; color:var(--muted); margin-top:4px; }
+.brkline b { color:var(--ink); }
+#results .card { padding:12px 14px; gap:6px; }
+#results .wrow .w b { font-size:14px; display:inline; margin-right:8px; }
+#results .wrow .w span { font-size:12px; }
+.hints { gap:6px; }
+.hint { font-size:13px; padding:5px 8px; }
+.sharerow { display:flex; gap:12px; align-items:center; }
+.sharethumb { width:96px; height:96px; border-radius:14px; flex:none; display:block; }
+.sharebtns { flex:1; display:flex; flex-direction:column; gap:8px; }
+.sharebtns .primary { min-height:48px; padding:10px; }
+.sharebtns .secondary { min-height:40px; padding:8px; font-size:14px; }
+#results #againBtn { min-height:48px; }
+@media (max-height:700px) {
+  #results { gap:8px; }
+  #results .score .big { font-size:40px; }
+  #results #shareNote { display:none; }
+  #results .wrow .w span { display:none; }
+  .sharethumb { width:84px; height:84px; }
+}

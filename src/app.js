@@ -249,14 +249,15 @@ function showResults(res, fresh) {
   $('againBtn').textContent = res.daily ? 'Back home' : 'Play again';
   $('rWords').innerHTML = '<div class="row"><h2 class="brand" style="font-size:16px; margin:0">Your words</h2><div class="eyebrow">' + words.length + '/5</div></div>' +
     (words.length ? words.map(x => '<div class="wrow"><div class="w"><b>' + x.w.toUpperCase() + '</b><span>' + x.w.length + ' × ' + MULT[x.f] + (x.f === 'strong' ? ' strong fit' : x.f === 'related' ? ' related' : ' any word') + (x.crosses ? ' · ' + x.crosses + ' crossing' + (x.crosses > 1 ? 's' : '') : '') + '</span></div>' + (x.rare ? '<span class="tag raretag">Rare</span>' : '') + '<div class="p">' + x.total + ' <span class="sr-only">points</span></div></div>').join('') : '<div class="note" style="text-align:left">No words this round.</div>');
-  $('rBreak').innerHTML = [['Word points', wordPts], ['Crossings', crossPts], ['Rare words', rarePts], ['Time bonus' + (words.length >= MAX_WORDS ? ' · ' + fmt(res.timeLeft) + ' left' : ' · needs all 5 words'), timeBonus]]
-    .map(([k, v]) => '<div class="brk"><span>' + k + '</span><span style="font-weight:600">+' + v + '</span></div>').join('');
+  $('rBreak').innerHTML = [['Words', wordPts], ['Crossings', crossPts], ['Rare', rarePts], ['Time', timeBonus]]
+    .map(([k, v]) => '<span>' + k + ' <b>+' + v + '</b></span>').join('<span aria-hidden="true">·</span>');
+  $('rBreak').title = words.length >= MAX_WORDS ? 'Time bonus: ' + fmt(res.timeLeft) + ' left' : 'Time bonus needs all 5 words';
   // Hints: great theme words this player didn't use.
   const miss = missedWords(TH, words.map(x => x.w), 5);
   $('rHints').classList.toggle('hidden', !miss.length);
-  $('rHints').innerHTML = '<h2 class="brand" style="font-size:16px; margin:0">Words you could have played</h2>' +
+  $('rHints').innerHTML = '<h2 class="brand" style="font-size:15px; margin:0">You could have played</h2>' +
     '<div class="hints">' + miss.map(m => '<span class="hint' + (m.rare ? ' rare' : '') + '">' + m.w.toUpperCase() + (m.rare ? ' <small>rare</small>' : '') + '</span>').join('') + '</div>' +
-    '<div class="note" style="text-align:left">Strong ' + TH.name.replace(/^(At|In|On|Under) the /, '').toLowerCase() + ' words score double. Try them next time.</div>';
+    '';
   show('results'); drawShare();
 }
 function bbox() {
