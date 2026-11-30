@@ -238,7 +238,7 @@ function show(id) {
 }
 async function start() {
   if (!DICT.size) { $('startBtn').textContent = 'Loading words…'; await dictReady; $('startBtn').textContent = 'Start the clock'; if (!DICT.size) return; }
-  G = createGame(DICT, TH); timeLeft = TIME; over = false; hintsUsed = 0; hint = null; tut = null; $('coach').classList.add('hidden'); $('finishBtn').textContent = 'Finish early';
+  G = createGame(DICT, TH); timeLeft = TIME; over = false; hintsUsed = 0; hint = null; tut = null; $('coach').classList.add('hidden');
   $('playTheme').textContent = TH.name; buildKeyboard(); render(); toast(''); show('play');
   $('timeText').textContent = fmt(timeLeft); $('timer').classList.remove('low');
   clearInterval(tick);
@@ -363,13 +363,20 @@ $('copyBtn').onclick = async () => {
 };
 $('startBtn').onclick = start;
 $('againBtn').onclick = () => { refreshHome(); show('home'); };
+// The back arrow is also how you finish early: it asks what you want to do.
 $('quitBtn').onclick = () => {
-  // Backing out of the daily game uses it up: score whatever is on the board.
   if (tut) { endTutorial(false); return; }
-  if (isDaily && !over) { if (!confirm("Leave now? This counts as today's game.")) return; end(); }
-  clearInterval(tick); over = true; refreshHome(); show('home');
+  if (over) { refreshHome(); show('home'); return; }
+  const n = G.words.length, pts = n + ' word' + (n === 1 ? '' : 's');
+  openModal('Finish now?', '<p class="note" style="text-align:left; margin:0">' +
+    (isDaily ? "You'll be scored on the " + pts + " on your board. This counts as today's game." : "You've placed " + pts + '. Practice rounds never count toward your daily score.') + '</p>' +
+    '<button class="primary" id="qFinish">Finish and see score</button>' +
+    (isDaily ? '' : '<button class="secondary" id="qLeave">Leave without scoring</button>') +
+    '<button class="secondary" id="qStay">Keep playing</button>');
+  $('qFinish').onclick = () => { closeModal(); end(); };
+  $('qStay').onclick = closeModal;
+  if (!isDaily) $('qLeave').onclick = () => { closeModal(); clearInterval(tick); over = true; refreshHome(); show('home'); };
 };
-$('finishBtn').onclick = () => { if (tut) endTutorial(false); else end(); };
 $('viewBtn').onclick = () => {
   const d = todayResult(); if (!d) return;
   setTheme(d.theme); G = createGame(DICT, TH); G.R = d.R || N; G.C = d.C || N; G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
@@ -381,7 +388,7 @@ $('viewBtn').onclick = () => {
 // basics one step at a time; each step finishes when the player does it.
 const TUT_THEME = { name: 'Pets', strong: ['cat', 'dog', 'toy', 'pet', 'fish', 'bird', 'bone', 'leash', 'puppy', 'kitten', 'collar', 'treat'], related: ['tail', 'paw', 'fur', 'vet', 'yarn', 'ball', 'bowl'], rare: [] };
 const tutSteps = [
-  { text: () => 'This is a practice round with <b>no clock</b>. The practice theme is <b>Pets</b>. Tap the glowing square to start a word.',
+  { text: () => 'This is a practice round with <b>no clock</b>. The practice theme is <b>Pets</b>. Tap the glowing square to start a word. <small>(Tap ‹ to skip.)</small>',
     target: () => G.at(5, 2), done: () => G.sel === G.at(5, 2) },
   { text: () => 'Type <b>CAT</b>, then press <b>Enter</b>. Words that fit the theme score double.', target: () => null, onCommit: true },
   { text: () => 'Every new word has to <b>cross</b> a word on the board. Tap the glowing <b>' + tutLetter() + '</b>.',
@@ -414,7 +421,7 @@ async function startTutorial() {
   G = createGame(DICT, TH); over = false; hintsUsed = 0; hint = null;
   tut = { i: 0, target: null };
   $('playTheme').textContent = 'Tutorial · Pets'; $('timeText').textContent = 'No clock'; $('timer').classList.remove('low');
-  $('finishBtn').textContent = 'Skip tutorial'; buildKeyboard(); toast(''); show('play'); tutShow(); render();
+  buildKeyboard(); toast(''); show('play'); tutShow(); render();
 }
 function endTutorial(finished) {
   tut = null; over = true; $('coach').classList.add('hidden');
