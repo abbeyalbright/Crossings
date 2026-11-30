@@ -230,7 +230,11 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
 
 /* hints */
 .status { align-items:center; }
-.hintbtn { min-height:32px; padding:4px 12px; border-radius:999px; border:1.5px solid var(--line); background:var(--surface); color:var(--ink); font:600 13px Inter, sans-serif; cursor:pointer; }
+#play .shiftrow .finish { margin-right:4px; white-space:nowrap; }
+#play .shiftrow .iconbtn { width:40px; }
+#play .shiftrow { gap:5px; }
+.hintn { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; border-radius:9px; background:var(--accent); color:#1B2430; font-size:11px; font-weight:700; margin-left:2px; }
+.hintbtn { min-height:36px; padding:4px 10px; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; border-radius:999px; border:1.5px solid var(--line); background:var(--surface); color:var(--ink); font:600 13px Inter, sans-serif; cursor:pointer; }
 .hintbtn:disabled { opacity:0.4; cursor:default; }
 .cell.hinted { box-shadow:0 0 0 3px var(--accent) inset; }
 /* tutorial coach bubble, over the top of the board */
@@ -307,12 +311,12 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
     </div>
     <div class="status">
       <div><b id="wordCount">Words 0/5</b><span class="dots" id="dots"></span></div>
-      <button class="hintbtn" id="hintBtn" aria-label="Hint, costs 10 points">💡 Hint (<span id="hintLeft">3</span> left)</button>
       <div style="color:var(--muted)">Score <b id="scoreText" style="color:var(--ink); font-size:16px">0</b></div>
     </div>
     <div class="boardwrap"><div class="coach hidden" id="coach" role="status" aria-live="polite"></div><div class="board" id="board"></div></div>
     <div class="shiftrow">
-      <button class="finish" id="finishBtn" style="margin-right:auto">Finish early</button><span class="sr-only">Move board:</span>
+      <button class="finish" id="finishBtn">Finish early</button>
+      <button class="hintbtn" id="hintBtn" style="margin-right:auto" aria-label="Hint, costs 10 points"><span aria-hidden="true">💡</span> Hint <span class="hintn" id="hintLeft">3</span></button><span class="sr-only">Move board:</span>
       <button class="iconbtn sbtn" data-shift="L" aria-label="Move board left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
       <button class="iconbtn sbtn" data-shift="U" aria-label="Move board up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"></path></svg></button>
       <button class="iconbtn sbtn" data-shift="D" aria-label="Move board down"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
@@ -374,7 +378,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
   <defs><g id="puffShape" fill="#F4F0EA"><circle cx="12" cy="17" r="8"></circle><circle cx="20" cy="11" r="9"></circle><circle cx="29" cy="16" r="8"></circle><rect x="10" y="15" width="22" height="10" rx="5"></rect></g></defs>
 </svg>
 
-<script>const BUILD = "11-30 22:32";
+<script>const BUILD = "11-30 22:42";
 // Crossings game rules: board, typing, validation and scoring.
 // No DOM here, so tests can run it in Node (tests/game.test.mjs).
 // The build inlines this file into index.html (it strips the `export` keywords).
