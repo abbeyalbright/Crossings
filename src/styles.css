@@ -153,8 +153,8 @@ section.app { min-height: calc(100vh - 44px); }
 html, body, button, select { touch-action:manipulation; }
 #play, #play * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 /* play screen fits one phone screen: the board shrinks to the space left over */
-#play { gap:8px; height:calc(100dvh - 44px); min-height:0; }
-#play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100dvh - 445px) / 9))); }
+#play { gap:8px; height:calc(100svh - 44px); min-height:0; }
+#play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100svh - 445px) / 9))); }
 #play .shiftrow .iconbtn { height:36px; }
 #play .shiftrow .finish { min-height:36px; padding:4px 0; }
 #play .preview { position:relative; height:58px; }
@@ -169,3 +169,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
 .preview .wordrow { overflow:hidden; min-width:0; }
 .preview .word { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 #pTag { flex:none; }
+/* The screens sit inside the outer .app flex column. Their own "margin:0 auto" made
+   them shrink to fit their content, so the whole screen changed width as you typed.
+   Make them always fill the column. */
+.app > section.app { width:100%; margin:0; align-self:stretch; }

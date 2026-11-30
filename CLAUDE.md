@@ -64,7 +64,7 @@ This folder started as a playable prototype built in a Claude chat. It is plain 
 
 ## Known bugs
 
-- **Layout shift when tapping the board (open, 2026-11-16):** Abbey still sees the header and other text shift when clicking a board square in her browser. Already tried: fixed heights for the word preview and message bar, `scrollbar-gutter: stable`, building the 81 squares once instead of every render, and `preventDefault` on mousedown. None of that shows a shift in Claude's preview browser, so it can't be reproduced there yet. Next: get Abbey's browser, OS and window size, or a screen recording, and test in that browser.
+- **Layout shift when tapping/typing (likely fixed 2026-11-30):** the screens (`section.app`) had `margin:0 auto` inside a flex column, so they shrank to fit their content and the whole screen changed width whenever the preview text changed. Now forced to `width:100%`. Found with the `?debug` readout on Abbey's Android Chrome (384×688 CSS px). Confirm with Abbey, then delete this entry.
 
 ## Product decisions
 
