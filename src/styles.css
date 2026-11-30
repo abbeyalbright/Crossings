@@ -150,7 +150,8 @@ section.app { min-height: calc(100vh - 44px); }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .cell:focus-visible { outline-offset:-1px; z-index:1; }
 [tabindex="-1"]:focus-visible { outline:none; }
-button, select { touch-action:manipulation; }
+html, body, button, select { touch-action:manipulation; }
+#play, #play * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 /* play screen fits one phone screen: the board shrinks to the space left over */
 #play { gap:8px; height:calc(100dvh - 44px); min-height:0; }
 #play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100dvh - 445px) / 9))); }

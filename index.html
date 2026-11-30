@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Crossings · a daily word game</title>
 <meta name="description" content="One theme a day. Five words, three minutes: build a little crossword board and share its shape.">
 <meta property="og:title" content="Crossings · a daily word game">
@@ -174,7 +174,8 @@ section.app { min-height: calc(100vh - 44px); }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .cell:focus-visible { outline-offset:-1px; z-index:1; }
 [tabindex="-1"]:focus-visible { outline:none; }
-button, select { touch-action:manipulation; }
+html, body, button, select { touch-action:manipulation; }
+#play, #play * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 /* play screen fits one phone screen: the board shrinks to the space left over */
 #play { gap:8px; height:calc(100dvh - 44px); min-height:0; }
 #play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100dvh - 445px) / 9))); }
