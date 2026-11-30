@@ -225,3 +225,8 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
 .shiftrow .seg button { min-height:34px; padding:0 12px; }
 .status .hintbtn { background:var(--track); min-height:32px; }
 .preview .finish { align-self:center; white-space:nowrap; }
+
+/* idle nudge: the hint button lights up after a while without a move */
+.status .hintbtn.nudge { background:var(--accent); color:#1B2430; animation:nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 0%,100% { transform:scale(1); } 50% { transform:scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .status .hintbtn.nudge { animation:none; } }

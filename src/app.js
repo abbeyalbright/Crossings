@@ -72,6 +72,8 @@ setInterval(updateCountdown, 1000);
 // ---------- game ----------
 let G = createGame(DICT, TH), timeLeft = TIME, tick = null, over = true;
 let hintsUsed = 0, hint = null; // hint = { w, sel, dir } currently shown on the board
+let idleFrom = TIME;            // clock time of the player's last move (for the hint nudge)
+const IDLE_NUDGE = 20;          // seconds without a move before the hint button lights up
 let tut = null;                 // tutorial state while the guided game is running
 const cellEl = i => $('board').children[i];
 // Screen-reader announcements (separate from the visible message bar).
@@ -148,6 +150,7 @@ function render() {
   $('hintBtn').disabled = over || !!tut || hintsUsed >= MAX_HINTS;
   $('hintBtn').classList.toggle('hidden', !!tut);
   if (tut) tutCheck();
+  idleFrom = timeLeft; $('hintBtn').classList.remove('nudge');
   $('hintLeft').textContent = (MAX_HINTS - hintsUsed) + '/' + MAX_HINTS;
   $('hintBtn').setAttribute('aria-label', 'Hint, costs ' + HINT_COST + ' points, ' + (MAX_HINTS - hintsUsed) + ' left');
   document.querySelectorAll('[data-shift]').forEach(btn => { btn.disabled = over || !(G.canShift(btn.dataset.shift) || (G.words.length && G.canGrow(btn.dataset.shift))); });
@@ -246,6 +249,7 @@ async function start() {
     timeLeft--; $('timeText').textContent = fmt(Math.max(timeLeft, 0)); $('timer').classList.toggle('low', timeLeft <= 30);
     if (timeLeft === 60 || timeLeft === 30 || timeLeft === 10) say(timeLeft + ' seconds left');
     if (timeLeft <= 0) end();
+    if (!over && !tut && hintsUsed < MAX_HINTS && idleFrom - timeLeft >= IDLE_NUDGE) $('hintBtn').classList.add('nudge');
   }, 1000);
 }
 function end() {
