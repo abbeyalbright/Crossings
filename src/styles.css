@@ -151,3 +151,13 @@ section.app { min-height: calc(100vh - 44px); }
 .cell:focus-visible { outline-offset:-1px; z-index:1; }
 [tabindex="-1"]:focus-visible { outline:none; }
 button, select { touch-action:manipulation; }
+/* play screen fits one phone screen: the board shrinks to the space left over */
+#play { gap:8px; height:calc(100dvh - 44px); min-height:0; }
+#play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100dvh - 445px) / 9))); }
+#play .shiftrow .iconbtn { height:36px; }
+#play .shiftrow .finish { min-height:36px; padding:4px 0; }
+#play .preview { position:relative; height:58px; }
+#play .toast { position:absolute; inset:0 0 auto 0; height:36px; z-index:2; pointer-events:none; }
+#play .toast:not(.show):not(.good) { opacity:0; }
+#play .key { height:clamp(40px, 6dvh, 48px); }
+#play .kb { margin-top:auto; }

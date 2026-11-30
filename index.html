@@ -175,6 +175,16 @@ section.app { min-height: calc(100vh - 44px); }
 .cell:focus-visible { outline-offset:-1px; z-index:1; }
 [tabindex="-1"]:focus-visible { outline:none; }
 button, select { touch-action:manipulation; }
+/* play screen fits one phone screen: the board shrinks to the space left over */
+#play { gap:8px; height:calc(100dvh - 44px); min-height:0; }
+#play .board { --cell:max(24px, min(40px, calc((100vw - 56px) / 9), calc((100dvh - 445px) / 9))); }
+#play .shiftrow .iconbtn { height:36px; }
+#play .shiftrow .finish { min-height:36px; padding:4px 0; }
+#play .preview { position:relative; height:58px; }
+#play .toast { position:absolute; inset:0 0 auto 0; height:36px; z-index:2; pointer-events:none; }
+#play .toast:not(.show):not(.good) { opacity:0; }
+#play .key { height:clamp(40px, 6dvh, 48px); }
+#play .kb { margin-top:auto; }
 </style>
 </head>
 <body>
@@ -225,7 +235,7 @@ button, select { touch-action:manipulation; }
   </section>
 
   <!-- PLAY -->
-  <section id="play" class="app hidden" style="padding:0; gap:10px">
+  <section id="play" class="app hidden" style="padding:0">
     <div class="row">
       <button class="iconbtn" id="quitBtn" aria-label="Back to home">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
@@ -242,13 +252,14 @@ button, select { touch-action:manipulation; }
     </div>
     <div class="boardwrap"><div class="board" id="board"></div></div>
     <div class="shiftrow">
-      <span class="eyebrow" style="margin-right:auto">Move board</span>
+      <button class="finish" id="finishBtn" style="margin-right:auto">Finish early</button><span class="sr-only">Move board:</span>
       <button class="iconbtn sbtn" data-shift="L" aria-label="Move board left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
       <button class="iconbtn sbtn" data-shift="U" aria-label="Move board up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"></path></svg></button>
       <button class="iconbtn sbtn" data-shift="D" aria-label="Move board down"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
       <button class="iconbtn sbtn" data-shift="R" aria-label="Move board right"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
     </div>
     <div class="preview">
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
       <div>
         <div class="wordrow"><div class="word" id="pWord"></div><span id="pTag"></span></div>
         <div class="math" id="pMath">Tap a square to start a word</div>
@@ -258,9 +269,7 @@ button, select { touch-action:manipulation; }
         <button id="dirD" aria-pressed="false">Down</button>
       </div>
     </div>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="kb" id="kb"></div>
-    <button class="finish" id="finishBtn">Finish early</button>
   </section>
 
   <!-- RESULTS -->
