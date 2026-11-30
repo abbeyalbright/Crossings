@@ -278,7 +278,7 @@ function showResults(res, fresh) {
   $('rHints').innerHTML = '<h2 class="brand" style="font-size:15px; margin:0">You could have played</h2>' +
     '<div class="hints">' + miss.map(m => '<span class="hint' + (m.rare ? ' rare' : '') + '">' + m.w.toUpperCase() + (m.rare ? ' <small>rare</small>' : '') + '</span>').join('') + '</div>' +
     '';
-  show('results'); drawShare();
+  show('results'); drawShare(); shareLabel();
 }
 function bbox() {
   let r0 = G.R, r1 = -1, c0 = G.C, c1 = -1;
@@ -322,21 +322,36 @@ function resultText() {
   const R = window.__result, st = stats().streak;
   return 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + '\n' + R.total + ' pts · ' + G.words.length + '/5 words' + (R.timeBonus ? ' · ' + fmt(R.timeLeft) + ' left' : '') + (R.hints ? ' · 💡' + R.hints : '') + (st > 1 && R.daily ? ' · 🔥' + st : '') + '\n\n' + rows.join('\n');
 }
-// Native share sheet with the image when the device supports it; otherwise download the PNG.
+// Phones: the native share sheet with the image. Laptops (no file sharing):
+// copy the image to the clipboard so it can be pasted into a chat or post.
+// Never downloads a file without asking.
+const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] })); } catch (e) { return false; } };
+const canCopyImage = () => !!(navigator.clipboard && window.ClipboardItem);
+function shareLabel() { $('shareNote').textContent = "No spoilers: the image only shows your board's shape."; $('shareBtn').textContent = canShareFiles() ? 'Share' : canCopyImage() ? 'Copy image' : 'Share'; }
 $('shareBtn').onclick = async () => {
   if (!shareCanvas) return;
-  const blob = await new Promise(r => shareCanvas.toBlob(r, 'image/png'));
   const R = window.__result;
-  const name = 'crossings-' + (R.daily ? R.day : 'practice') + '.png';
-  const file = new File([blob], name, { type: 'image/png' });
+  const blobP = new Promise(r => shareCanvas.toBlob(r, 'image/png'));
+  if (!canShareFiles() && canCopyImage()) {
+    // Pass the blob as a promise right away: Safari only allows clipboard writes
+    // that start inside the click.
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]);
+      $('shareBtn').textContent = 'Image copied!'; setTimeout(() => { $('shareBtn').textContent = 'Copy image'; }, 2000);
+      $('shareNote').textContent = 'Paste it into a message or post (Ctrl+V / ⌘V).';
+    } catch (err) {
+      $('shareNote').textContent = "Couldn't copy the image here. Right-click the picture to copy or save it, or use Copy results text.";
+    }
+    return;
+  }
+  const blob = await blobP;
+  const file = new File([blob], 'crossings-' + (R.daily ? R.day : 'practice') + '.png', { type: 'image/png' });
   const text = 'Crossings ' + (R.daily ? '#' + R.day : 'practice') + ' · ' + TH.name + ' · ' + R.total + ' pts';
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, url: GAME_URL }); return; }
+    if (canShareFiles()) { await navigator.share({ files: [file], text, url: GAME_URL }); return; }
     if (navigator.share) { await navigator.share({ text: resultText(), url: GAME_URL }); return; }
-  } catch (e) { if (e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  $('shareNote').textContent = 'Saved the image. Share it from your photos or downloads.';
+  } catch (err) { if (err.name === 'AbortError') return; }
+  $('shareNote').textContent = "This browser can't share images. Use Copy results text, or right-click the picture to save it.";
 };
 function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 

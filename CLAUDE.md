@@ -33,7 +33,7 @@ This folder started as a playable prototype built in a Claude chat. It is plain 
 - Accessibility: focus moves to each screen's heading, popups trap focus and make the page behind inert, screen-reader announcements for direction, board moves and time left, visible focus rings, pinch-zoom allowed.
 - "Play it like an app" card on home with an Add button (https only, hidden once installed): uses Chrome's install prompt when offered, otherwise shows iPhone/Android instructions.
 - Stats (bar-chart button): played, current streak, best streak, top score, and the last 14 days, all computed from the saved `crossings-day-*` results. Home shows "🔥 N-day streak" once the streak is 2+.
-- Sharing: "Share" opens the device's share sheet with the PNG (Web Share API with files). Where that isn't supported (most desktop browsers) it downloads the PNG instead. "Copy results text" copies the emoji grid + link. The share image has a small "pocket lint games" credit.
+- Sharing: "Share" opens the device's share sheet with the PNG (Web Share API with files). Where that isn't supported (most desktop browsers) the button becomes "Copy image" and copies the PNG to the clipboard (never auto-downloads; if copying fails it suggests right-clicking the picture). "Copy results text" copies the emoji grid + link. The share image has a small "pocket lint games" credit.
 - Game feel: letters pop in as you type, locked-in words bounce tile by tile, invalid moves shake the board, the final score counts up. Short synthesized sounds (Web Audio, no files) and vibration on supported phones. All motion is turned off for `prefers-reduced-motion`.
 
 ## Game rules (current, agreed)
