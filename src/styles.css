@@ -98,8 +98,6 @@ button { font-family:inherit; cursor:pointer; }
 .hidden { display:none !important; }
 section.app { min-height: calc(100svh - 44px); }
 @media (max-width:420px) { .pill { display:none; } }
-.links { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
-.links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
 .streakline { text-align:center; font-size:14px; font-weight:600; color:var(--muted); }
 /* modal */
 .modal { position:fixed; inset:0; background:rgba(11,15,20,0.55); display:flex; align-items:flex-end; justify-content:center; z-index:20; animation:fade 160ms ease-out; }

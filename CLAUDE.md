@@ -26,7 +26,7 @@ This folder started as a playable prototype built in a Claude chat. It is plain 
 ## Player-facing features
 
 - Splash: "pocket lint PRESENTS" for ~1.3s, once per browser session (the puff dots the i).
-- First visit opens "How to play" automatically; it's also behind the ? button and a link at the bottom of home. "About" holds the Pocket Lint "Made by" card, credits, and Sound/Vibration toggles (saved in `crossings-prefs`).
+- Home header has three buttons: Stats, How to play (?), Settings (gear). First visit opens How to play automatically. Settings holds Dark mode / Sounds / Vibration toggles (saved in `crossings-mode` and `crossings-prefs`) and, below them, the About section with the Pocket Lint "Made by" card and credits. No other links on home.
 - Results page shows "Words you could have played": up to 2 rare + 3 long strong theme words the player missed.
 - Accessibility: focus moves to each screen's heading, popups trap focus and make the page behind inert, screen-reader announcements for direction, board moves and time left, visible focus rings, pinch-zoom allowed.
 - "Play it like an app" card on home with an Add button (https only, hidden once installed): uses Chrome's install prompt when offered, otherwise shows iPhone/Android instructions.
@@ -72,7 +72,7 @@ This folder started as a playable prototype built in a Claude chat. It is plain 
 - **Web first** (like Wordle): free to launch, shareable link, no store fees. Package as iOS/Android apps later (Expo/React Native or a PWA wrapper) once people come back daily. Abbey wants to launch on both app stores eventually.
 - Ads only **after** the daily game (results page), never during play. Possible later: rewarded ads, a small paid "remove ads" upgrade.
 - **Sharing is image-only**: a square card with the game name, theme, date, score and the board's *shape* (no letters, so no spoilers). Rare words are colored differently. Use the device's native share menu (Web Share API with files) in the real web build. Note: inside the claude.ai artifact preview, Web Share and downloads are blocked, so the prototype shows the image (press-and-hold to save) plus a "Copy results" emoji-grid fallback.
-- **Light and dark mode**: follow the system setting, with a sun/moon toggle to override.
+- **Light and dark mode**: follow the system setting, with a Dark mode switch in Settings to override.
 - Accounts, friends, leaderboards: **not in the MVP**. Later: optional sign-in (Apple/Google/email), friends by username / friend code / invite link, daily friends leaderboard.
 - Theme word lists are generated ahead of time (Datamuse / ConceptNet / AI as a starting point), hand-curated, and shipped as static data — never queried live during play. Datamuse's terms are unclear for commercial use; email them before launching with ads, and credit them.
 - Themes should be broad (beach, kitchen, camping, airport...) so there are enough words.
@@ -87,7 +87,7 @@ This folder started as a playable prototype built in a Claude chat. It is plain 
 
 - Logo: a soft, fluffy, stylized lint puff (clean vector, no stray wisps — not a realistic/gross lint ball) next to a lowercase "pocket lint" wordmark (Nunito 900).
 - Rule: if the big puff is shown, the "i" is a normal i. If there's no big puff, the lint puff becomes the dot of the "i" in "lint".
-- Placements: loading screen ("pocket lint PRESENTS"), About screen ("Made by" card), tiny credit on the share image, browser tab icon. Keep it off gameplay screens.
+- Placements: loading screen ("pocket lint PRESENTS"), Settings → About ("Made by" card), tiny credit on the share image, browser tab icon. Keep it off gameplay screens.
 
 ## Suggested next steps
 

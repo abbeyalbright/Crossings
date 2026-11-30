@@ -15,10 +15,7 @@ const store = {
 function applyMode(m) { document.documentElement.dataset.theme = m; }
 let mode = store.get('crossings-mode') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 applyMode(mode);
-document.querySelectorAll('.modeBtn').forEach(b => b.addEventListener('click', () => {
-  mode = mode === 'dark' ? 'light' : 'dark'; applyMode(mode); store.set('crossings-mode', mode);
-  if (!$('results').classList.contains('hidden')) drawShare();
-}));
+function setMode(m) { mode = m; applyMode(mode); store.set('crossings-mode', mode); }
 
 // ---------- dictionary ----------
 // The word list is a separate file so the page itself loads fast (and the
@@ -368,27 +365,24 @@ function showHelp() {
   store.set('crossings-seen-help', '1');
   $('helpGo').onclick = closeModal;
 }
-$('helpBtn').onclick = showHelp; $('helpLink').onclick = showHelp;
+$('helpBtn').onclick = showHelp;
 
 const PUFF_SVG = '<svg viewBox="0 0 40 30" aria-hidden="true"><use href="#puffShape" style="fill:#C9C2B8"></use></svg>';
-function showAbout() {
-  openModal('About', `
-    <p style="margin:0; font-size:15px; line-height:1.5">A new theme every day. Build a little crossword board of five theme words before the clock runs out, then share its shape.</p>
-    <div class="eyebrow">Made by</div>
+// One place for everything that isn't the game: settings first, then about.
+function showSettings() {
+  const sw = (id, label) => '<div class="toggle"><span id="' + id + 'L">' + label + '</span> <button class="secondary" id="' + id + '" role="switch" aria-labelledby="' + id + 'L"></button></div>';
+  openModal('Settings', sw('darkT', 'Dark mode') + sw('sndT', 'Sounds') + sw('vibT', 'Vibration') + `
+    <div class="eyebrow" style="margin-top:6px">About</div>
     <div class="madeby">${PUFF_SVG}<div><div class="wordmark">pocket lint</div><div style="font-size:13px; color:var(--muted); margin-top:4px">Little games, found in your pocket.</div></div></div>
-    <div class="eyebrow">Settings</div>
-    <div class="toggle"><span id="sndL">Sounds</span> <button class="secondary" id="sndT" role="switch" aria-labelledby="sndL"></button></div>
-    <div class="toggle"><span id="vibL">Vibration</span> <button class="secondary" id="vibT" role="switch" aria-labelledby="vibL"></button></div>
-    <p class="note" style="text-align:left">Word list based on Hunspell en_US (SCOWL). Your scores stay on this device.</p>`);
-  const sync = () => {
-    $('sndT').textContent = prefs.sound ? 'On' : 'Off'; $('sndT').setAttribute('aria-checked', prefs.sound);
-    $('vibT').textContent = prefs.vibe ? 'On' : 'Off'; $('vibT').setAttribute('aria-checked', prefs.vibe);
-  };
+    <p class="note" style="text-align:left; margin:0">Crossings: a new theme every day. Word list based on Hunspell en_US (SCOWL). Your scores stay on this device.</p>`);
+  const set = (id, on) => { $(id).textContent = on ? 'On' : 'Off'; $(id).setAttribute('aria-checked', on); };
+  const sync = () => { set('darkT', mode === 'dark'); set('sndT', prefs.sound); set('vibT', prefs.vibe); };
+  $('darkT').onclick = () => { setMode(mode === 'dark' ? 'light' : 'dark'); sync(); };
   $('sndT').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); sync(); sfx('ok'); };
   $('vibT').onclick = () => { prefs.vibe = !prefs.vibe; savePrefs(); sync(); buzz(30); };
   sync();
 }
-$('aboutLink').onclick = showAbout;
+$('settingsBtn').onclick = showSettings;
 
 // ---------- stats & streaks (from the saved daily results) ----------
 function dailyLog() {

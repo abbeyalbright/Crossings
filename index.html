@@ -122,8 +122,6 @@ button { font-family:inherit; cursor:pointer; }
 .hidden { display:none !important; }
 section.app { min-height: calc(100svh - 44px); }
 @media (max-width:420px) { .pill { display:none; } }
-.links { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; color:var(--muted); }
-.links button { background:none; border:none; color:var(--muted); font-weight:600; font-size:14px; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
 .streakline { text-align:center; font-size:14px; font-weight:600; color:var(--muted); }
 /* modal */
 .modal { position:fixed; inset:0; background:rgba(11,15,20,0.55); display:flex; align-items:flex-end; justify-content:center; z-index:20; animation:fade 160ms ease-out; }
@@ -242,8 +240,8 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
         <button class="iconbtn" id="helpBtn" aria-label="How to play">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"></path></svg>
         </button>
-        <button class="iconbtn modeBtn" aria-label="Switch light or dark mode">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+        <button class="iconbtn" id="settingsBtn" aria-label="Settings and about">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
         </button>
       </div>
     </div>
@@ -275,7 +273,6 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
     <div style="flex-grow:1"></div>
     <div class="toast show hidden" id="homeMsg" role="alert"></div>
     <button class="primary" id="startBtn">Start the clock</button>
-    <div class="links"><button id="helpLink">How to play</button><span aria-hidden="true">·</span><button id="aboutLink">About</button></div>
   </section>
 
   <!-- PLAY -->
@@ -358,7 +355,7 @@ html, body { overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:10
   <defs><g id="puffShape" fill="#F4F0EA"><circle cx="12" cy="17" r="8"></circle><circle cx="20" cy="11" r="9"></circle><circle cx="29" cy="16" r="8"></circle><rect x="10" y="15" width="22" height="10" rx="5"></rect></g></defs>
 </svg>
 
-<script>const BUILD = "11-30 15:28";
+<script>const BUILD = "11-30 15:31";
 // Crossings game rules: board, typing, validation and scoring.
 // No DOM here, so tests can run it in Node (tests/game.test.mjs).
 // The build inlines this file into index.html (it strips the `export` keywords).
@@ -541,10 +538,7 @@ const store = {
 function applyMode(m) { document.documentElement.dataset.theme = m; }
 let mode = store.get('crossings-mode') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 applyMode(mode);
-document.querySelectorAll('.modeBtn').forEach(b => b.addEventListener('click', () => {
-  mode = mode === 'dark' ? 'light' : 'dark'; applyMode(mode); store.set('crossings-mode', mode);
-  if (!$('results').classList.contains('hidden')) drawShare();
-}));
+function setMode(m) { mode = m; applyMode(mode); store.set('crossings-mode', mode); }
 
 // ---------- dictionary ----------
 // The word list is a separate file so the page itself loads fast (and the
@@ -894,27 +888,24 @@ function showHelp() {
   store.set('crossings-seen-help', '1');
   $('helpGo').onclick = closeModal;
 }
-$('helpBtn').onclick = showHelp; $('helpLink').onclick = showHelp;
+$('helpBtn').onclick = showHelp;
 
 const PUFF_SVG = '<svg viewBox="0 0 40 30" aria-hidden="true"><use href="#puffShape" style="fill:#C9C2B8"></use></svg>';
-function showAbout() {
-  openModal('About', `
-    <p style="margin:0; font-size:15px; line-height:1.5">A new theme every day. Build a little crossword board of five theme words before the clock runs out, then share its shape.</p>
-    <div class="eyebrow">Made by</div>
+// One place for everything that isn't the game: settings first, then about.
+function showSettings() {
+  const sw = (id, label) => '<div class="toggle"><span id="' + id + 'L">' + label + '</span> <button class="secondary" id="' + id + '" role="switch" aria-labelledby="' + id + 'L"></button></div>';
+  openModal('Settings', sw('darkT', 'Dark mode') + sw('sndT', 'Sounds') + sw('vibT', 'Vibration') + `
+    <div class="eyebrow" style="margin-top:6px">About</div>
     <div class="madeby">${PUFF_SVG}<div><div class="wordmark">pocket lint</div><div style="font-size:13px; color:var(--muted); margin-top:4px">Little games, found in your pocket.</div></div></div>
-    <div class="eyebrow">Settings</div>
-    <div class="toggle"><span id="sndL">Sounds</span> <button class="secondary" id="sndT" role="switch" aria-labelledby="sndL"></button></div>
-    <div class="toggle"><span id="vibL">Vibration</span> <button class="secondary" id="vibT" role="switch" aria-labelledby="vibL"></button></div>
-    <p class="note" style="text-align:left">Word list based on Hunspell en_US (SCOWL). Your scores stay on this device.</p>`);
-  const sync = () => {
-    $('sndT').textContent = prefs.sound ? 'On' : 'Off'; $('sndT').setAttribute('aria-checked', prefs.sound);
-    $('vibT').textContent = prefs.vibe ? 'On' : 'Off'; $('vibT').setAttribute('aria-checked', prefs.vibe);
-  };
+    <p class="note" style="text-align:left; margin:0">Crossings: a new theme every day. Word list based on Hunspell en_US (SCOWL). Your scores stay on this device.</p>`);
+  const set = (id, on) => { $(id).textContent = on ? 'On' : 'Off'; $(id).setAttribute('aria-checked', on); };
+  const sync = () => { set('darkT', mode === 'dark'); set('sndT', prefs.sound); set('vibT', prefs.vibe); };
+  $('darkT').onclick = () => { setMode(mode === 'dark' ? 'light' : 'dark'); sync(); };
   $('sndT').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); sync(); sfx('ok'); };
   $('vibT').onclick = () => { prefs.vibe = !prefs.vibe; savePrefs(); sync(); buzz(30); };
   sync();
 }
-$('aboutLink').onclick = showAbout;
+$('settingsBtn').onclick = showSettings;
 
 // ---------- stats & streaks (from the saved daily results) ----------
 function dailyLog() {
