@@ -260,6 +260,7 @@ function end() {
   const res = { ...sc, hints: hintsUsed, timeLeft: Math.max(timeLeft, 0), day: dayNumber(), daily: isDaily };
   res.sub = isBest && total > 0 ? 'New personal best!' : (best ? 'Your best: ' + best : (G.words.length ? 'Nice board!' : 'No words placed this time'));
   if (isDaily && !todayResult()) store.set('crossings-day-' + dateKey(new Date()), JSON.stringify({ total, words: G.words.length, theme: themeKey, res, R: G.R, C: G.C, grid: G.grid, owner: G.owner, list: G.words }));
+  if (isDaily) sendPlay({ day: dateKey(new Date()), theme: themeKey, words: G.words.map(x => x.w), score: total, hints: hintsUsed });
   showResults(res, true);
   sfx('end'); buzz(40);
 }
@@ -282,6 +283,8 @@ function showResults(res, fresh) {
   $('rHints').innerHTML = '<h2 class="brand" style="font-size:15px; margin:0">You could have played</h2>' +
     '<div class="hints">' + miss.map(m => '<span class="hint' + (m.rare ? ' rare' : '') + '">' + m.w.toUpperCase() + (m.rare ? ' <small>rare</small>' : '') + '</span>').join('') + '</div>' +
     '';
+  $('rCrowd').textContent = '';
+  if (res.daily) showCrowd(words.map(x => x.w));
   show('results'); drawShare(); shareLabel();
 }
 function bbox() {
@@ -386,6 +389,48 @@ $('viewBtn').onclick = () => {
   setTheme(d.theme); G = createGame(DICT, TH); G.R = d.R || N; G.C = d.C || N; G.grid = d.grid; G.owner = d.owner; G.words = d.list; over = true;
   showResults(d.res);
 };
+
+// ---------- backend (Supabase): anonymous daily plays ----------
+// Each finished daily game sends its words (no personal data; client_id is a random
+// id kept on this device). Results then show how many of today's players used each
+// word. If the server is down or the player is offline, the game is unaffected:
+// the play is kept and retried next time the page opens.
+const SB_URL = 'https://sbhtxlarvqeccuikblbd.supabase.co';
+const SB_KEY = 'sb_publishable_wwcwrv7a0KgYYyMjEjtgSw_GkrC8x5A';
+function clientId() {
+  let id = store.get('crossings-client');
+  if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16))); store.set('crossings-client', id); }
+  return id;
+}
+const sb = (path, body, prefer) => fetch(SB_URL + '/rest/v1/' + path, {
+  method: 'POST', body: JSON.stringify(body),
+  headers: { apikey: SB_KEY, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+});
+async function sendPlay(p) {
+  store.set('crossings-pending-play', JSON.stringify(p));
+  try {
+    const r = await sb('plays?on_conflict=day,client_id', { ...p, client_id: clientId() }, 'resolution=ignore-duplicates,return=minimal');
+    if (r.ok || r.status === 409) store.set('crossings-pending-play', '');
+  } catch (e) { /* offline: retried on next load */ }
+}
+function retryPendingPlay() {
+  try { const p = JSON.parse(store.get('crossings-pending-play') || 'null'); if (p && p.day >= dateKey(new Date(Date.now() - 864e5))) sendPlay(p); else store.set('crossings-pending-play', ''); } catch (e) {}
+}
+// "Rarest pick: OTTER, played by 3% of today's 41 players"
+async function showCrowd(mine) {
+  if (!mine.length) return;
+  try {
+    const r = await sb('rpc/word_shares', { d: dateKey(new Date()), t: themeKey });
+    if (!r.ok) return;
+    const rows = await r.json(); if (!rows.length) return;
+    const total = rows[0].total, by = Object.fromEntries(rows.map(x => [x.word, x.players]));
+    const pick = mine.map(w => ({ w, n: by[w] || 1 })).sort((a, b) => a.n - b.n)[0];
+    const pct = Math.max(1, Math.round(100 * pick.n / Math.max(total, 1)));
+    $('rCrowd').textContent = total < 2 ? "You're one of the first to play today!" :
+      (pick.n === 1 ? 'Only you played ' + pick.w.toUpperCase() + " out of today's " : 'Rarest pick: ' + pick.w.toUpperCase() + ', played by ' + pct + "% of today's ") + total + ' players';
+  } catch (e) {}
+}
+retryPendingPlay();
 
 // ---------- guided tutorial ----------
 // An untimed practice game on a tiny theme. A coach bubble walks through the
