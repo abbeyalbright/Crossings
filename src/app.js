@@ -409,7 +409,7 @@ const sb = (path, body, prefer) => fetch(SB_URL + '/rest/v1/' + path, {
 async function sendPlay(p) {
   store.set('crossings-pending-play', JSON.stringify(p));
   try {
-    const r = await sb('plays?on_conflict=day,client_id', { ...p, client_id: clientId() }, 'resolution=ignore-duplicates,return=minimal');
+    const r = await sb('plays', { ...p, client_id: clientId() }, 'return=minimal'); // 409 = already sent today
     if (r.ok || r.status === 409) store.set('crossings-pending-play', '');
   } catch (e) { /* offline: retried on next load */ }
 }
@@ -427,7 +427,7 @@ async function showCrowd(mine) {
     const pick = mine.map(w => ({ w, n: by[w] || 1 })).sort((a, b) => a.n - b.n)[0];
     const pct = Math.max(1, Math.round(100 * pick.n / Math.max(total, 1)));
     $('rCrowd').textContent = total < 2 ? "You're one of the first to play today!" :
-      (pick.n === 1 ? 'Only you played ' + pick.w.toUpperCase() + " out of today's " : 'Rarest pick: ' + pick.w.toUpperCase() + ', played by ' + pct + "% of today's ") + total + ' players';
+      (pick.n === 1 ? 'Only you played ' + pick.w.toUpperCase() + " out of today's " : (pct >= 50 ? 'Popular pick: ' : 'Rarest pick: ') + pick.w.toUpperCase() + ', played by ' + pct + "% of today's ") + total + ' players';
   } catch (e) {}
 }
 retryPendingPlay();
