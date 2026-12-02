@@ -31,14 +31,22 @@ if (badDays.length) { console.error('error: schedule.json uses unknown themes: '
 console.log(`schedule runs through ${Object.keys(schedule.days).sort().pop()} (then falls back to rotating themes)`);
 
 const BUILD = new Date().toISOString().slice(5, 16).replace('T', ' ');
+// The page only carries the themes scheduled around now (so it starts instantly,
+// even offline). Everything else is in themes.json, which the game loads in the
+// background for practice and for days after this window.
+const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const now = new Date().toISOString().slice(0, 10);
+const windowKeys = new Set(Object.entries(schedule.days).filter(([d]) => d >= addDays(now, -3) && d <= addDays(now, 21)).map(([, k]) => k));
+const inlineThemes = Object.fromEntries([...windowKeys].map(k => [k, themes[k]]));
 const js = `const BUILD = "${BUILD}";\n` + read('src/game.js').replace(/^export /gm, '') + '\n' + read('src/app.js')
-  .replace('__THEMES__', () => JSON.stringify(themes))
+  .replace('__THEMES__', () => JSON.stringify(inlineThemes))
   .replace('__SCHEDULE__', () => JSON.stringify(schedule.days));
 if (js.includes('</script')) { console.error('error: script contains </script'); process.exit(1); }
 const html = read('src/index.html')
   .replace('/*__CSS__*/', () => read('src/styles.css'))
   .replace('/*__JS__*/', () => js);
 writeFileSync(join(root, 'index.html'), html, 'utf8');
+writeFileSync(join(root, 'themes.json'), JSON.stringify(themes), 'utf8');
 const dict = [...wordSet].sort().join('\n');
 writeFileSync(join(root, 'dict.txt'), dict, 'utf8');
-console.log(`Built index.html (${Math.round(html.length / 1024)} KB) and dict.txt (${Math.round(dict.length / 1024)} KB, ${wordSet.size} words), ${Object.keys(themes).length} themes`);
+console.log(`Built index.html (${Math.round(html.length / 1024)} KB) and dict.txt (${Math.round(dict.length / 1024)} KB, ${wordSet.size} words), ${Object.keys(themes).length} themes (${windowKeys.size} inlined, rest in themes.json)`);

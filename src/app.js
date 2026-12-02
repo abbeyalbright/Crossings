@@ -1,6 +1,9 @@
 // Crossings UI: screens, board rendering, input, results, sharing, stats.
 // Game rules live in game.js. The build injects the theme data below and
 // inlines both files into index.html.
+// The build inlines only the themes scheduled around now; themes.json has the
+// rest (loaded in the background), and today's theme can also come from the
+// database (so a theme fixed there shows up without a new release).
 const THEMES = __THEMES__;
 const SCHEDULE = __SCHEDULE__; // { "YYYY-MM-DD": themeKey } from data/schedule.json
 let DICT = new Set();          // loaded from dict.txt at startup
@@ -28,21 +31,26 @@ function toastHome(msg) { $('homeMsg').textContent = msg; $('homeMsg').classList
 // ---------- daily schedule ----------
 // Everyone gets the same theme on the same local calendar day. Day #1 = launch day.
 const EPOCH = Date.UTC(2026, 10, 16);
-const ORDER = Object.keys(THEMES);
 const dayStamp = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 const dateKey = d => new Date(dayStamp(d)).toISOString().slice(0, 10);
 const dayNumber = () => Math.floor((dayStamp(new Date()) - EPOCH) / 864e5) + 1;
-const dailyKey = () => (THEMES[SCHEDULE[dateKey(new Date())]] ? SCHEDULE[dateKey(new Date())] : null) || ORDER[(((dayNumber() - 1) % ORDER.length) + ORDER.length) % ORDER.length];
+const dailyKey = () => { const k = SCHEDULE[dateKey(new Date())]; if (k) return k; const o = Object.keys(THEMES); return o[(((dayNumber() - 1) % o.length) + o.length) % o.length]; };
+const EMPTY = { name: '', strong: [], related: [], rare: [] };
+let allThemes = false;
+const themesReady = fetch('themes.json').then(r => r.ok ? r.json() : {}).then(t => { Object.assign(THEMES, t); allThemes = true; })
+  .catch(() => {}).then(() => { if (!$('home').classList.contains('hidden')) refreshHome(); });
 const todayResult = () => { try { return JSON.parse(store.get('crossings-day-' + dateKey(new Date())) || 'null'); } catch (e) { return null; } };
 
 let themeKey = dailyKey(), isDaily = true;
-let TH = themeSets(THEMES[themeKey]);
+let TH = themeSets(THEMES[themeKey] || EMPTY);
 let lastDay = dateKey(new Date());
-function setTheme(k) { themeKey = k; TH = themeSets(THEMES[k]); }
+function setTheme(k) { themeKey = k; TH = themeSets(THEMES[k] || EMPTY); }
 function refreshHome() {
   lastDay = dateKey(new Date());
   setTheme(dailyKey()); isDaily = true;
-  $('themeTitle').textContent = TH.name;
+  const ready = !!THEMES[themeKey];
+  $('themeTitle').textContent = ready ? TH.name : 'Loading…';
+  $('startBtn').disabled = !ready;
   $('dateLabel').textContent = '#' + dayNumber() + ' · ' + new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   $('bestLabel').textContent = 'Best: ' + (store.get('crossings-best-' + themeKey) || '–');
   const done = todayResult();
@@ -51,7 +59,9 @@ function refreshHome() {
   $('startBtn').classList.toggle('hidden', !!done);
   if (done) {
     $('doneScore').textContent = done.total; $('doneWords').textContent = done.words + '/5 words';
-    const others = ORDER.filter(k => k !== themeKey).sort((a, b) => THEMES[a].name.localeCompare(THEMES[b].name));
+    // Practice any theme except today's and the ones coming up in the next 30 days.
+    const soon = new Set(Object.entries(SCHEDULE).filter(([d]) => d > dateKey(new Date()) && d <= dateKey(new Date(Date.now() + 30 * 864e5))).map(([, k]) => k));
+    const others = Object.keys(THEMES).filter(k => k !== themeKey && !soon.has(k)).sort((a, b) => THEMES[a].name.localeCompare(THEMES[b].name));
     $('practicePick').innerHTML = '<select id="practiceSel" aria-label="Practice theme">' +
       others.map(k => '<option value="' + k + '">' + THEMES[k].name + '</option>').join('') +
       '</select><button id="practiceGo">Practice</button>';
@@ -240,6 +250,7 @@ function show(id) {
   if (h) { $(h).setAttribute('tabindex', '-1'); $(h).focus({ preventScroll: true }); }
 }
 async function start() {
+  if (!THEMES[themeKey]) { await themesReady; if (!THEMES[themeKey]) return; setTheme(themeKey); }
   if (!DICT.size) { $('startBtn').textContent = 'Loading words…'; await dictReady; $('startBtn').textContent = 'Start the clock'; if (!DICT.size) return; }
   G = createGame(DICT, TH); timeLeft = TIME; over = false; hintsUsed = 0; hint = null; tut = null; $('coach').classList.add('hidden');
   $('playTheme').textContent = TH.name; buildKeyboard(); render(); toast(''); show('play');
@@ -431,6 +442,18 @@ async function showCrowd(mine) {
   } catch (e) {}
 }
 retryPendingPlay();
+// Today's theme from the database, if it's reachable. Replaces the built-in copy
+// (only while the home screen is showing, never mid-game).
+(async function dailyFromDb() {
+  try {
+    const day = dateKey(new Date());
+    const r = await sb('rpc/theme_for', { d: day }); if (!r.ok) return;
+    const t = await r.json(); if (!t || !t.key || !t.strong || !t.strong.length) return;
+    THEMES[t.key] = { name: t.name, strong: t.strong, related: t.related, rare: t.rare };
+    SCHEDULE[day] = t.key;
+    if (!$('home').classList.contains('hidden') && !todayResult()) refreshHome();
+  } catch (e) {}
+})();
 
 // ---------- guided tutorial ----------
 // An untimed practice game on a tiny theme. A coach bubble walks through the
